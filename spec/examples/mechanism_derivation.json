@@ -1,0 +1,186 @@
+{
+  "schema": "bma.mechanismDerivation.v1",
+  "boundary": "A single well-mixed eukaryotic cell exposed to a step change in extracellular ligand. Ligand binding and receptor trafficking are inside the cell-scale model; downstream gene expression is treated as an observable output, not as an additional state unless a candidate explicitly requires it.",
+  "targets": [
+    {
+      "id": "O1",
+      "kind": "dose_response",
+      "statement": "Surface receptor abundance at steady state decreases as the extracellular ligand concentration increases.",
+      "source": "abstract; R1",
+      "why": "The chosen mechanism must generate a monotone dose-response without adding an unmeasured downstream regulator."
+    },
+    {
+      "id": "O2",
+      "kind": "dynamics",
+      "statement": "After ligand addition, surface receptor abundance approaches a new plateau with a tens-of-minutes time constant.",
+      "source": "abstract; R2",
+      "why": "The timescale distinguishes fast binding from slower receptor turnover."
+    }
+  ],
+  "scales": [
+    {
+      "id": "S1",
+      "process": "Ligand-receptor binding and dissociation",
+      "dimension": "time",
+      "magnitude": "order of seconds",
+      "unit": "s",
+      "choice": "fast_equilibrium",
+      "consequence": "Replace explicit ligand-receptor complexes by an algebraic occupancy theta(L).",
+      "basis": "R1 reports rapid binding and an equilibrium dissociation constant."
+    },
+    {
+      "id": "S2",
+      "process": "Receptor synthesis and degradation",
+      "dimension": "time",
+      "magnitude": "tens of minutes",
+      "unit": "min",
+      "choice": "dynamic_state",
+      "consequence": "Retain total receptor amount as the slow state whose turnover balances synthesis and loss.",
+      "basis": "R2 reports the observed receptor decline with a tens-of-minutes time constant."
+    },
+    {
+      "id": "S3",
+      "process": "Diffusion across a 20 micrometre cell",
+      "dimension": "space",
+      "magnitude": "seconds or less for a small protein",
+      "unit": "s",
+      "choice": "lump",
+      "consequence": "A single well-mixed intracellular compartment is sufficient at the observation timescale.",
+      "basis": "Diffusive equilibration is much faster than receptor turnover."
+    }
+  ],
+  "balances": [
+    {
+      "id": "B1",
+      "quantity": "Cell-surface receptor number",
+      "unit": "molecule/cell",
+      "kind": "balance",
+      "statement": "dR/dt = k_syn - k_deg*R - k_loss*R*theta(L), where theta is the bound fraction and k_loss is the ligand-dependent internalization rate.",
+      "consequence": "The only differential state is R; ligand concentration is a prescribed input and binding is algebraic.",
+      "basis": "Conservation of receptor particles in a well-mixed cell with synthesis, basal degradation and ligand-driven loss."
+    }
+  ],
+  "candidates": [
+    {
+      "id": "M1",
+      "name": "Algebraic occupancy-gated receptor loss",
+      "model_class": "ode",
+      "variables": [
+        {
+          "name": "R",
+          "unit": "molecule/cell",
+          "role": "state",
+          "why": "It is the slow conserved pool that determines the observable surface abundance."
+        }
+      ],
+      "process_laws": [
+        {
+          "name": "Binding occupancy",
+          "form": "theta = L/(Kd + L)",
+          "basis": "equilibrium",
+          "rationale": "Fast reversible binding gives saturating site occupancy with Kd measured in the reference."
+        },
+        {
+          "name": "Receptor loss",
+          "form": "loss = k_deg*R + k_int*R*theta",
+          "basis": "mass_action",
+          "rationale": "Basal first-order turnover plus a bound-fraction-proportional internalization step."
+        }
+      ],
+      "predictions": [
+        {
+          "if_true": "Reducing k_int by half should shift the dose-response curve right without changing the onset slope.",
+          "if_false": "If the onset slope also changes, a saturable internalization step is missing.",
+          "test": "Measure surface receptor time courses for two ligand doses before and after a partial k_int perturbation."
+        }
+      ],
+      "assumptions": [
+        "Extracellular ligand is held constant during the step.",
+        "Binding is faster than receptor turnover.",
+        "Internalization consumes surface receptor at a rate proportional to occupancy."
+      ],
+      "risk": "The linear occupancy-proportional loss may fail if internalization saturates at high ligand."
+    },
+    {
+      "id": "M2",
+      "name": "Explicit surface and internalized receptor pools",
+      "model_class": "ode",
+      "variables": [
+        {
+          "name": "R_surface",
+          "unit": "molecule/cell",
+          "role": "state",
+          "why": "Surface receptor is the directly observed pool."
+        },
+        {
+          "name": "R_inside",
+          "unit": "molecule/cell",
+          "role": "state",
+          "why": "A distinct internalized pool allows a delay between surface loss and degradation."
+        }
+      ],
+      "process_laws": [
+        {
+          "name": "Internalization",
+          "form": "J_int = k_int*R_surface*L/(K_int + L)",
+          "basis": "saturation",
+          "rationale": "A finite endocytic capacity produces a saturable dependence on ligand concentration."
+        },
+        {
+          "name": "Intracellular recycling and degradation",
+          "form": "dR_inside/dt = J_int - k_rec*R_inside - k_deg_i*R_inside",
+          "basis": "balance",
+          "rationale": "Internalized receptors are either recycled to the surface or degraded."
+        }
+      ],
+      "predictions": [
+        {
+          "if_true": "After ligand removal, surface receptor recovery should lag behind the decline of the internalized pool.",
+          "if_false": "Immediate monotone recovery without an internalized-pool signature would argue against M2.",
+          "test": "Wash out ligand and measure surface and total receptor at one-minute intervals."
+        }
+      ],
+      "assumptions": [
+        "Internalized receptors form a kinetically distinct pool.",
+        "Recycling and degradation are first order in the internalized pool."
+      ],
+      "risk": "The extra state may be practically unidentifiable without separate surface and total receptor measurements."
+    }
+  ],
+  "selection": {
+    "chosen": "M1",
+    "rationale": "M1 is the simplest model that accounts for both a monotone dose-response and the observed tens-of-minutes surface decline while using only the measured receptor pool. M2 is retained as a falsifiable alternative because the available references do not separate surface and internalized pools.",
+    "what_would_change": "A washout lag or a non-monotone recovery in time-resolved surface and total receptor data would favor M2; a saturation of ligand-driven loss would require adding a finite internalization capacity to M1."
+  },
+  "red_team": [
+    {
+      "id": "T1",
+      "target": "variable",
+      "challenge": "Does the model need a separate internalized receptor state, or can total receptor alone explain the observed surface curve?",
+      "response": "The available experiments report only one time course, so an extra pool would be unconstrained. Keep one state in M1 and test the two-pool alternative against washout data.",
+      "outcome": "kept"
+    },
+    {
+      "id": "T2",
+      "target": "scale",
+      "challenge": "Is it legitimate to replace binding by equilibrium occupancy if the observation starts immediately after ligand addition?",
+      "response": "Binding relaxes in seconds, below the tens-of-minutes sampling and turnover scale, but this approximation must be checked at the earliest sampled time.",
+      "outcome": "kept"
+    },
+    {
+      "id": "T3",
+      "target": "law",
+      "challenge": "Would a phenomenological Hill function give the right shape even if the mechanism is different?",
+      "response": "A Hill function could fit the steady-state curve but would introduce extra parameters without explaining the timescale. We therefore use equilibrium occupancy for the base candidate and reserve a saturable law for M2.",
+      "outcome": "revised",
+      "change": "Removed the initially proposed free Hill coefficient and tied occupancy to the measured Kd; made saturation an explicit alternative rather than a default."
+    },
+    {
+      "id": "T4",
+      "target": "identifiability",
+      "challenge": "Can synthesis and degradation be separated from a single steady-state dose-response?",
+      "response": "No. Equilibrium abundance identifies their ratio; time-resolved recovery or a synthesis perturbation is required to separate them.",
+      "outcome": "accepted_limitation"
+    }
+  ]
+}

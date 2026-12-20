@@ -1,0 +1,112 @@
+{
+  "equation_derivations": [
+    {
+      "model": "turnover",
+      "target": "var:theta",
+      "candidate": "M1",
+      "basis": "equilibrium",
+      "source": "R1#1",
+      "anchor": "rapid reversible binding",
+      "premise": "@boundWeight/@partition",
+      "substitutions": {
+        "boundWeight": "L",
+        "partition": "K+L"
+      },
+      "residual": "K*pred-L*(1-pred)",
+      "reason": "假设单一位点，结合与解离通量相等，游离比例为 1−θ，K 为解离与结合常数之比。整理 Kθ=L(1−θ)。",
+      "domain": "结合远快于受体损失，游离 L 可视为输入",
+      "falsifier": "在同一游离浓度下，平衡占有率仍有历史依赖。",
+      "tests": [
+        {
+          "inputs": {
+            "L": 0,
+            "K": 2
+          },
+          "expected": 0,
+          "why": "无配体"
+        },
+        {
+          "inputs": {
+            "L": 2,
+            "K": 2
+          },
+          "expected": 0.5,
+          "why": "解离常数处半占有"
+        }
+      ]
+    },
+    {
+      "model": "turnover",
+      "target": "rate:turn",
+      "candidate": "M1",
+      "basis": "balance",
+      "source": "abstract",
+      "anchor": "surface receptor abundance",
+      "premise": "@synthesis-@basal-@bound",
+      "substitutions": {
+        "synthesis": "ks",
+        "basal": "kd*R",
+        "bound": "kl*R*theta"
+      },
+      "stoichiometry": {
+        "R": 1
+      },
+      "reason": "逐项统计总数。恒定合成是边界条件，独立一阶丢失分别作用于全部受体和被占据子集。两项均从储库扣除。",
+      "domain": "充分混合且单个受体的丢失概率在考察期内稳定",
+      "falsifier": "完全阻断合成后固定占有率下出现非指数衰减。",
+      "tests": [
+        {
+          "inputs": {
+            "ks": 2,
+            "kd": 1,
+            "R": 2,
+            "kl": 2,
+            "theta": 0
+          },
+          "expected": 0,
+          "why": "未结合时基线平衡"
+        },
+        {
+          "inputs": {
+            "ks": 2,
+            "kd": 1,
+            "R": 2,
+            "kl": 2,
+            "theta": 0.5
+          },
+          "expected": -2,
+          "why": "半占据多损失两个单位"
+        }
+      ]
+    },
+    {
+      "model": "turnover",
+      "target": "output:obs",
+      "candidate": "M1",
+      "basis": "measurement",
+      "source": "abstract",
+      "anchor": "surface receptor abundance",
+      "premise": "R",
+      "substitutions": {},
+      "reason": "读数已标定为表面受体总浓度，直接取 R。",
+      "domain": "测量在线性定标范围内",
+      "falsifier": "同一总量下占有率改变导致读数改变。",
+      "tests": [
+        {
+          "inputs": {
+            "R": 0
+          },
+          "expected": 0,
+          "why": "空白"
+        },
+        {
+          "inputs": {
+            "R": 2
+          },
+          "expected": 2,
+          "why": "单位增益"
+        }
+      ]
+    }
+  ]
+}

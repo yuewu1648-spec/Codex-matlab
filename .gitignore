@@ -1,0 +1,44 @@
+﻿# Runtime artifacts (root-level run outputs only)
+/.bma/
+/.tmp/
+/.qa/
+/models/
+/figures/
+tests/e2e/artifacts/
+bridge/node_modules/
+node_modules/
+*.asv
+*.m~
+Thumbs.db
+.DS_Store
+
+# Editor / IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# MATLAB codegen scratch
+slprj/
+*.slxc
+
+# pybma prototype (runtime workspaces)
+/.pybma-*/
+/tests/.tmp-tests/
+/.tmp-tests/
+__pycache__/
+*.pyc
+
+# Local Codex sessions, optional Python and preserved history
+/projects/
+/.venv/
+/git-init-backup/
+/.codex/
+/.agents/
+/legacy/
+.env
+.env.*
+!.env.example
+
+# The two journal articles used by optional MATLAB regression tests stay local.
+/tests/fixtures/upgrade/pdf/s00421-002-0676-3.pdf
+/tests/fixtures/upgrade/pdf/s00421-026-06316-4.pdf
