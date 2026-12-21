@@ -4,6 +4,11 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer 2.0](https://semver.org/lang/zh-CN/)。
 更新纪律见 `docs/VERSIONING.md`。
 
+## [2.2.1] - 2026-12-21
+
+### Changed
+- 修复桌面与独立工作区安装器因 LF 和 CRLF 换行差异误报同名文件冲突的问题。重复安装保留原有 Markdown 和 TOML 文件，其他内容不同仍在写入前停止。独立工作区可识别使用 Windows 换行的首行标记。新增两项回归测试，真实 Codex 客户端离线检查覆盖两种换行格式。
+
 ## [2.2.0] - 2026-12-20
 
 ### Changed

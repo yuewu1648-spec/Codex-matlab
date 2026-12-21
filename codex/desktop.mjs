@@ -1,4 +1,5 @@
 // Optional desktop setup, run by the project owner. Never change user-wide settings or trust.
+import {isUtf8} from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -14,6 +15,14 @@ export function planDesktop() {
   return files
 }
 
+function matchesTemplate(rel,actual,expected) {
+  if (actual.equals(expected)) return true
+  // Only compare line endings in UTF-8 setup files. Never rewrite a matching local copy.
+  if (!['.md','.toml'].includes(path.extname(rel)) || !isUtf8(actual) || !isUtf8(expected)) return false
+  const normalize = bytes=>bytes.toString('utf8').replaceAll('\r\n','\n')
+  return normalize(actual) === normalize(expected)
+}
+
 export function installFiles(base,files) {
   const missing = []
   for (const [rel,bytes] of files) {
@@ -25,7 +34,7 @@ export function installFiles(base,files) {
       if (fs.lstatSync(part,{throwIfNoEntry:false})?.isSymbolicLink()) throw Error('Linked path: '+part)
     }
     if (!fs.existsSync(file)) missing.push([file,bytes])
-    else if (!fs.readFileSync(file).equals(bytes)) throw Error('Existing file differs, nothing written: '+file)
+    else if (!matchesTemplate(rel,fs.readFileSync(file),bytes)) throw Error('Existing file differs, nothing written: '+file)
   }
   for (const [file,bytes] of missing) {
     fs.mkdirSync(path.dirname(file),{recursive:true})

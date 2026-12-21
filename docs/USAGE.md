@@ -3,7 +3,7 @@
 ## 独立研究文件夹
 
 1. 双击 `E:\GPT\BMA-Workspace.cmd` 创建并启用 `E:\workspace\生物系统建模`。其他研究可将文件夹拖到该脚本上，也可用 `node E:\GPT\codex\workspace.mjs "D:\研究\课题 A"` 创建或启用指定目录。
-2. 直接在 Codex 桌面版中打开该研究文件夹，确认信任并新建会话。脚本不改全局设置。只有 `.codex/config.toml` 和 `.agents/skills` 下五个入口文件会被新增。重复运行会保留相同文件，遇到内容不同的同名文件会停止，请保留原文件并选择干净的目录。
+2. 直接在 Codex 桌面版中打开该研究文件夹，确认信任并新建会话。脚本不改全局设置。只有 `.codex/config.toml` 和 `.agents/skills` 下五个入口文件会被新增。重复运行会保留相同文件。从 2.2.1 起，工作区标记支持 LF 和 CRLF 换行。若同名文件的内容有其他差异，安装会在写入前停止，请保留原文件并选择干净的目录。
 3. 可发送“请用 bma 离线核对当前工作区”。工具参数为 `{"project":"当前工作区","offline":true}`。应看到 26 个工具、`project_root=E:\GPT` 和指向所选目录的 work_dir。选错目录或缺少工作区标记时，请重新打开实际研究文件夹。
 4. 一项研究一个文件夹，每次调用固定使用 `project="当前工作区"`。正式计算前用 `{"project":"当前工作区"}` 在线检查 MATLAB。`.bma\runs\<run_id>` 内的 models、figures、report 保存模型、图片和报告。控制服务在 `.bma\server`，计算服务在 `.bma\worker\server`，临时文件在 `.tmp`。不要在工作区之间复制服务状态、队列、封印或 PID。
 5. 直接调用工具时从启用的研究文件夹执行 `node E:\GPT\codex\bma.mjs --workspace-here matlab_status`（在线）。在安装目录执行 `node codex/launch.mjs --check-workspace`，可用两个一次性文件夹离线验证切换，不改变用户信任设置。
@@ -20,7 +20,7 @@ E:\GPT\.venv\Scripts\python.exe -I -B E:\GPT\codex\research.py runs
 
 安装目录是 `E:\GPT`。推荐从根目录双击 `Start-Codex.cmd`，或在 PowerShell 中执行 `.\Start-Codex.cmd`。启动器寻找已安装的 Codex CLI，用本次启动参数加载 bma 服务。默认保留用户原有登录和模型设置。需要 Node.js 24，找不到 Codex 时可用环境变量 `CODEX_CLI_PATH` 指向安装的 codex.exe。后台计算需要 MATLAB R2024a 和对应任务使用的工具箱。
 
-桌面版可在文件资源管理器手动运行一次 `Enable-Codex-Desktop.cmd`。它只在本工程生成 `.codex/config.toml` 和 `.agents/skills` 下的五份工作规范及参考资料。存在内容不同的同名文件时会在写入前停止。它不修改全局配置或设置信任。确认来源后在 Codex 打开并信任项目，创建新会话。已有配置时可用 `node codex/launch.mjs --config-template` 查看 bma 小节，保留原有条目，避免重复定义。重新安装 Node 或移动项目后重新核对绝对路径。
+桌面版可在文件资源管理器手动运行一次 `Enable-Codex-Desktop.cmd`。它只在本工程生成 `.codex/config.toml` 和 `.agents/skills` 下的五份工作规范及参考资料。桌面和独立工作区安装器在比较 UTF-8 格式的 Markdown 和 TOML 文件时，仅忽略 LF 与 CRLF 的差异，并保留原文件。改动正文、空格或文件末尾的换行数量仍会使安装器在写入前停止。它不修改全局配置或设置信任。确认来源后在 Codex 打开并信任项目，创建新会话。已有配置时可用 `node codex/launch.mjs --config-template` 查看 bma 小节，保留原有条目，避免重复定义。重新安装 Node 或移动项目后重新核对绝对路径。
 
 在桌面版对话中请 Codex 调用 `matlab_status`，传入 `{"project":"接入检查","offline":true}`。预期返回 `mode=offline`、工具数 26 和本机目录。桌面版里的验收须在该会话直接调用工具，独立命令行自检只证明单独启动的连接有效。
 

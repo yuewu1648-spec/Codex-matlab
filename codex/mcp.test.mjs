@@ -94,3 +94,29 @@ test('desktop installer validates the entire file set before any writes, leaves 
   assert.equal(fs.existsSync(path.join(dir,'extra')),false)
   assert.equal(fs.readFileSync(path.join(dir,'workflow.md'),'utf8'),'v1')
 })
+
+test('desktop setup preserves LF/CRLF variants and still refuses real changes before writing',t=>{
+  const base=path.join(root,'.tmp')
+  fs.mkdirSync(base,{recursive:true})
+  const dir=fs.mkdtempSync(path.join(base,'desktop-eol-'))
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+  const skill='.agents/skills/example/SKILL.md'
+  const config='.codex/config.toml'
+  const local=new Map([
+    [skill,Buffer.from('工作流\r\n正文\n')],
+    [config,Buffer.from('[mcp_servers.bma]\ncommand = "node"\n')]
+  ])
+  const plan=new Map([
+    [skill,Buffer.from('工作流\n正文\n')],
+    [config,Buffer.from('[mcp_servers.bma]\r\ncommand = "node"\r\n')]
+  ])
+  assert.equal(installFiles(dir,local),2)
+  assert.equal(installFiles(dir,plan),0)
+  for (const changed of ['工作流\r\n正文 \r\n','工作流\r\n正文','工作流\r正文\n']) {
+    const conflict=new Map([['extra.md',Buffer.from('extra')],...plan])
+    conflict.set(skill,Buffer.from(changed))
+    assert.throws(()=>installFiles(dir,conflict),/differs/)
+    assert.equal(fs.existsSync(path.join(dir,'extra.md')),false)
+  }
+  for (const [rel,bytes] of local) assert.deepEqual(fs.readFileSync(path.join(dir,rel)),bytes)
+})

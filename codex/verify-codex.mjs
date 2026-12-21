@@ -22,6 +22,10 @@ export async function verifyCodex(live=false,external=false) {
   const other = path.join(temp,'另一项研究')
   if (external) {
     for (const p of [cwd,other]) installWorkspace(p)
+    // Use both checkout conventions in the real Codex client.
+    const config=path.join(other,'.codex','config.toml')
+    fs.writeFileSync(config,fs.readFileSync(config,'utf8').replace(/\r?\n/g,'\r\n'))
+    assert.equal(installWorkspace(other).count,0)
     // Trust only these two empty test projects in the disposable config.
     const projects=[cwd,other].map(p=>'[projects.'+JSON.stringify(p)+']\ntrust_level="trusted"\n')
     fs.writeFileSync(path.join(home,'config.toml'),projects.join('\n'))

@@ -96,3 +96,24 @@ test('control and worker use distinct research trees with a shared code base (mo
   for (const p of [a,b]) for (const file of ['spec.validate','model.simulate'])
     assert.equal(fs.readFileSync(path.join(p,'.bma','runs','same',file),'utf8'),p)
 })
+
+test('workspace setup and discovery accept Windows line endings but require the exact marker',t=>{
+  const [dir]=fixture(t)
+  assert.equal(installWorkspace(dir).count,6)
+  const originals=new Map()
+  for (const rel of planWorkspace().keys()) {
+    const file=path.join(dir,rel)
+    const bytes=Buffer.from(fs.readFileSync(file,'utf8').replace(/\r?\n/g,'\r\n'))
+    fs.writeFileSync(file,bytes)
+    originals.set(file,bytes)
+  }
+  assert.equal(activeWorkspace(dir),dir)
+  assert.equal(installWorkspace(dir).count,0)
+  for (const [file,bytes] of originals) assert.deepEqual(fs.readFileSync(file),bytes)
+  const file=path.join(dir,'.codex','config.toml')
+  const config=originals.get(file).toString()
+  for (const firstBreak of [' extra\r\n','\r','']) {
+    fs.writeFileSync(file,config.replace('\r\n',firstBreak))
+    assert.throws(()=>activeWorkspace(dir),/已启用/)
+  }
+})

@@ -40,7 +40,8 @@ export function activeWorkspace(cwd=process.cwd()) {
   const base=externalRoot(cwd)
   checkPath(path.join(base,'.codex'))
   const file=path.join(base,'.codex','config.toml')
-  if (!checkPath(file)?.isFile() || !fs.readFileSync(file,'utf8').startsWith(marker+'\n'))
+  const config=checkPath(file)?.isFile() ? fs.readFileSync(file,'utf8') : ''
+  if (!config.startsWith(marker+'\n') && !config.startsWith(marker+'\r\n'))
     throw Error('请在 Codex 中直接打开已启用的研究文件夹。')
   return base
 }

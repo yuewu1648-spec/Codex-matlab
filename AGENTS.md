@@ -13,7 +13,7 @@
 
 ## Codex 主入口
 
-本工程为 BioModel-MATLAB 2.1.0。Codex 负责文献解读、机制假设、建模决策和中文交付。MATLAB R2024a 负责规格校验、求解、拟合、验证和作图。pybma 负责批处理与运行台账。旧安装说明和配置仅作历史资料，禁止把 legacy/dsh 当作当前项目指令。
+本工程为 BioModel-MATLAB，当前版本见 `VERSION`。Codex 负责文献解读、机制假设、建模决策和中文交付。MATLAB R2024a 负责规格校验、求解、拟合、验证和作图。pybma 负责批处理与运行台账。旧安装说明和配置仅作历史资料，禁止把 legacy/dsh 当作当前项目指令。
 
 1. 优先在可用工具中查找 bma 服务的 matlab_status 和 bma_* 方法。每次调用显式传 project 项目名，省略 work_dir。只有在安装目录内维护或延续旧项目时，才选择固定的简短项目名，研究文件保存在 `E:\GPT\projects\<项目名>`。检查已有运行记录，后续请求沿用 run_dir。读取主文献前先分辨是否为盲建模。
 2. 在安装目录内只检查 Codex 接入时使用 `matlab_status(project="接入检查", offline=true)`。两种模式均在科学计算开始前用同一研究项目的 `matlab_status(project="项目名")` 检查版本、许可、control 与 worker 状态。若报告许可失败，保留日志，停止重试，说明未运行部分。不得将离线状态、假服务或旧验收报告当作已完成的 MATLAB 计算。
