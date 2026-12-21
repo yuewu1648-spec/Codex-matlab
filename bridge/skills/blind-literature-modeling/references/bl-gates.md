@@ -54,7 +54,7 @@
 ```
 
 - `max_rel_error ≤1e-8`；`delta_aicc ≥8` 时必须选参数最少的写法。
-- 至少 `min_equivalence_modules`（默认 1）个模块；缺了 freeze 报 `BMA_EQUIVALENCE_MISSING`。
+- 至少 `min_equivalence_modules`（BL-9 默认 0，旧版默认 1）个模块；缺了 freeze 报 `BMA_EQUIVALENCE_MISSING`。
 - 示例（糖酵解，非协议要求）：`1/(1+ks2/([ADP][AMP]))` 与 `Hill(n=3, Km=(ks2·ATP/K_AK)^(1/3))` 在标准 AK 下数值等价；Hill+AMP 调制用了 5 个参数，乘积式只用 1 个 → 同优度下选乘积式。换成别的通路时按同样格式写自己的等价类，**不要把糖酵解模块当成必须出现的结构**。
 
 ## BL-4 可辨识性 → 动作（action:"identifiability"）
@@ -88,9 +88,13 @@ bma_blind_check({"action":"identifiability",
 
 缺 `data_needed` 在 round 阶段直接 `BMA_ISSUE_INVALID`，不能等到报告里补。
 
-## BL-7 通用机制推导档案（action:"derivation"）
+## BL-9 从基础定律出发（0.22.0）
 
-新协议 `rules_version>=0.20.0` 要求先推导后写 spec。字段、通用问题清单、不同模型族适配见 `references/bl-mechanism-reasoning.md`；最小结构：
+按 `references/bl-foundations.md` 依次登记 foundations、derivation，实际需要时才登记等价类。只有旧运行使用下面的候选机制结构。
+
+## BL-7 通用机制推导档案（0.20 与 0.21）
+
+0.20 和 0.21 运行 要求先推导后写 spec。字段、通用问题清单、不同模型族适配见 `references/bl-mechanism-reasoning.md`；最小结构：
 
 - `boundary`（≥30 字符）、`targets`（≥2）、`scales`（≥2）、`balances`（≥1）、`candidates`（≥2 个实质不同机制，各含 `variables/process_laws/predictions/assumptions/risk`）、`selection{chosen,rationale,what_would_change}`、`red_team`（≥3，覆盖 ≥2 目标类并含 ≥1 结构问题）。
 - 工具只验证字段/长度/枚举/ID 一致性，不认证物理正确；科学质量由 B3.5 推导与大自检 `mechanism_audit` 负责。
@@ -100,4 +104,4 @@ bma_blind_check({"action":"identifiability",
 
 ## freeze 前的完整门（工具强制）
 
-`action:"freeze"` 会依次检查：BL-7 推导档案存在、有效且磁盘 hash 一致 → BL-1 无 missing/open-high → BL-2 无 missing → BL-3 等价类 ≥ min → BL-4 actions 文件存在且 open=0 → 每个 spec `bma_model_validate`（含 `metadata.coupled_species`）→ 记录冻结版本（含 `derivation_revision`/`derivation_sha256`）。任何一项失败都会列出原因；`bma_blind_check action:"status"` 的 `stop_reasons` 会显示同一组门。
+`action:"freeze"` 会依次检查：按该版本要求的推导档案存在、有效且磁盘 hash 一致 → BL-1 无 missing/open-high → BL-2 无 missing → BL-3 等价类 ≥ min → BL-4 actions 文件存在且 open=0 → 每个 spec `bma_model_validate`（含 `metadata.coupled_species`）→ 记录冻结版本（含 `derivation_revision`/`derivation_sha256`）。任何一项失败都会列出原因；`bma_blind_check action:"status"` 的 `stop_reasons` 会显示同一组门。

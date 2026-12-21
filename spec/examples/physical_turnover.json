@@ -1,0 +1,598 @@
+{
+  "goal": {
+    "question": "在外界配体发生阶跃变化后，如何从受体结合与表面数量的收支关系推导表面受体浓度随时间的变化和已占据受体的损失贡献？",
+    "success_criteria": [
+      "指出何时可以在慢过程上消去结合态",
+      "明确改变内化系数时模型对阶跃初始斜率的预测"
+    ]
+  },
+  "foundations": {
+    "schema": "bma.foundations.v1",
+    "boundary": "合成例题。考察固定体积、混合均匀的表面受体池。外界游离配体浓度为给定输入，只讨论阶跃后快速结合层之外的慢时间响应。",
+    "targets": [
+      {
+        "id": "T1",
+        "kind": "dose_response",
+        "statement": "求外界配体浓度与已占据受体比例的关系。",
+        "source": "R1#1",
+        "why": "决定结合状态如何进入表面损失项。"
+      },
+      {
+        "id": "T2",
+        "kind": "dynamics",
+        "statement": "分析相同初态和配体阶跃下表面受体的初始变化率。",
+        "source": "abstract",
+        "why": "检验占据相关流失的假设能否被反驳。"
+      }
+    ],
+    "scales": [
+      {
+        "id": "fast",
+        "process": "结合和解离弛豫",
+        "dimension": "time",
+        "magnitude": "1/(kon*L+koff)",
+        "unit": "s",
+        "choice": "fast_equilibrium",
+        "consequence": "仅在弛豫时间远小于周转和观测时间，且越过阶跃瞬间后消去结合态。",
+        "basis": "R1#1 只给出快慢次序。"
+      },
+      {
+        "id": "slow",
+        "process": "表面受体周转",
+        "dimension": "time",
+        "magnitude": "相对于结合慢，具体数值未知",
+        "unit": "s",
+        "choice": "dynamic_state",
+        "consequence": "保留表面总浓度的独立时间导数。",
+        "basis": "R1#1 与摘要问题。"
+      }
+    ],
+    "balances": [
+      {
+        "id": "B1",
+        "quantity": "表面总浓度",
+        "unit": "uM",
+        "kind": "balance",
+        "statement": "dR/dt = J_in - J_base - J_bound，三项尚未闭合。",
+        "consequence": "结合与解离只改变占据状态，在总量方程抵消。",
+        "basis": "对游离和结合池的物质收支求和。"
+      },
+      {
+        "id": "B2",
+        "quantity": "结合态浓度",
+        "unit": "uM",
+        "kind": "balance",
+        "statement": "快时间窗内 dB/dt = J_forward - J_reverse，游离态浓度为 R-B。",
+        "consequence": "将两通量写成基元速率，再检查快平衡极限。",
+        "basis": "单一位点假设下的计量关系。"
+      }
+    ],
+    "symbols": [
+      {
+        "id": "R",
+        "role": "state",
+        "unit": "uM",
+        "meaning": "表面总受体浓度"
+      },
+      {
+        "id": "theta",
+        "role": "algebraic",
+        "unit": "1",
+        "meaning": "占有率 B/R，要求 R>0"
+      },
+      {
+        "id": "L",
+        "role": "input",
+        "unit": "uM",
+        "meaning": "给定游离配体浓度"
+      },
+      {
+        "id": "kon",
+        "role": "parameter",
+        "unit": "1/(uM*s)",
+        "meaning": "结合系数"
+      },
+      {
+        "id": "koff",
+        "role": "parameter",
+        "unit": "1/s",
+        "meaning": "解离系数"
+      },
+      {
+        "id": "ks",
+        "role": "parameter",
+        "unit": "uM/s",
+        "meaning": "进入表面池的恒定通量"
+      },
+      {
+        "id": "kd",
+        "role": "parameter",
+        "unit": "1/s",
+        "meaning": "基础一阶损失系数"
+      },
+      {
+        "id": "kl",
+        "role": "parameter",
+        "unit": "1/s",
+        "meaning": "占据后附加的内化系数"
+      }
+    ],
+    "principles": [
+      {
+        "id": "count",
+        "kind": "law",
+        "name": "物质量守恒",
+        "statement": "积累等于跨边界净流入与内部净生成之和",
+        "domain": "固定体积，物质计量相容",
+        "applies": "结合和解离在两个池中一增一减。"
+      },
+      {
+        "id": "kin",
+        "kind": "law",
+        "name": "基元反应质量作用定律",
+        "statement": "单步反应通量等于速率系数乘以参与反应的各反应物浓度",
+        "domain": "理想稀溶液且充分混合的基元反应",
+        "applies": "仅对已声明的结合、解离和一阶流失步骤使用。"
+      },
+      {
+        "id": "obs",
+        "kind": "evidence",
+        "source": "R1#1",
+        "anchor": "rapid reversible binding",
+        "statement": "合成参考材料指出可逆结合快于周转",
+        "domain": "合成例题的单一位点"
+      },
+      {
+        "id": "fastLimit",
+        "kind": "result",
+        "name": "快平衡近似",
+        "source": "时间尺度分离的准平衡极限",
+        "statement": "在慢变量近似不变且快子系统有吸引平衡时，忽略快弛豫层并令正逆通量相等",
+        "domain": "(kd+kl)/(kon*L+koff) 远小于 1，且相对于结合合成缓慢",
+        "applies": "固定 R 时快子系统的线性系数为 -(kon*L+koff)<0。数值点仅检验等式，不证明快慢分离。"
+      },
+      {
+        "id": "site",
+        "kind": "assumption",
+        "statement": "单一位点，可独立结合，配体由外界保持恒定",
+        "domain": "R>0，L 非负",
+        "falsifier": "相同游离浓度下长期占有率随历史而变。"
+      },
+      {
+        "id": "loss",
+        "kind": "assumption",
+        "statement": "假设恒定输入、全部受体基础损失及结合态额外损失分别成立，未从摘要断言其真实性",
+        "domain": "固定外界浓度的短时间窗",
+        "falsifier": "固定占有率后，总损失不随总量成比例。"
+      }
+    ],
+    "gaps": []
+  },
+  "derivation": {
+    "schema": "bma.physicalDerivation.v1",
+    "model_class": "ode",
+    "steps": [
+      {
+        "id": "free",
+        "op": "sub",
+        "args": [
+          "1",
+          "pred"
+        ],
+        "unit": "1",
+        "uses": [
+          "count",
+          "site"
+        ],
+        "why": "候选占有率为 pred，未占据比例为 1−pred。"
+      },
+      {
+        "id": "binding",
+        "op": "mass_action",
+        "args": [
+          "kon",
+          "L"
+        ],
+        "unit": "1/s",
+        "uses": [
+          "kin",
+          "site"
+        ],
+        "why": "给定游离浓度时，每个空位的结合速率为 kon L。"
+      },
+      {
+        "id": "forward",
+        "op": "mul",
+        "args": [
+          "binding",
+          "free"
+        ],
+        "unit": "1/s",
+        "uses": [
+          "kin",
+          "count"
+        ],
+        "why": "把结合通量除以总受体得到正向占有率变化率。"
+      },
+      {
+        "id": "reverse",
+        "op": "mass_action",
+        "args": [
+          "koff",
+          "pred"
+        ],
+        "unit": "1/s",
+        "uses": [
+          "kin"
+        ],
+        "why": "每个已占据位点以 koff 解离。"
+      },
+      {
+        "id": "balance",
+        "op": "sub",
+        "args": [
+          "forward",
+          "reverse"
+        ],
+        "unit": "1/s",
+        "uses": [
+          "count",
+          "fastLimit",
+          "obs"
+        ],
+        "why": "在快平衡极限令净变化为零，保留未消元的等式供回代。"
+      },
+      {
+        "id": "relax",
+        "op": "add",
+        "args": [
+          "binding",
+          "koff"
+        ],
+        "unit": "1/s",
+        "uses": [
+          "kin",
+          "fastLimit"
+        ],
+        "why": "展开正反通量等式，移项后占有率的系数为 kon L+koff。"
+      },
+      {
+        "id": "occupied",
+        "op": "div",
+        "args": [
+          "binding",
+          "relax"
+        ],
+        "unit": "1",
+        "uses": [
+          "fastLimit"
+        ],
+        "why": "将常数项除以正的弛豫系数得到占有率。"
+      },
+      {
+        "id": "basal",
+        "op": "mass_action",
+        "args": [
+          "kd",
+          "R"
+        ],
+        "unit": "uM/s",
+        "uses": [
+          "kin",
+          "loss"
+        ],
+        "why": "全部受体按独立一阶速率流失。"
+      },
+      {
+        "id": "bound",
+        "op": "mul",
+        "args": [
+          "R",
+          "theta"
+        ],
+        "unit": "uM",
+        "uses": [
+          "count",
+          "site"
+        ],
+        "why": "由占有率定义还原结合态浓度。"
+      },
+      {
+        "id": "extra",
+        "op": "mul",
+        "args": [
+          "kl",
+          "bound"
+        ],
+        "unit": "uM/s",
+        "uses": [
+          "kin",
+          "loss"
+        ],
+        "why": "只给已占据子池增加附加损失。"
+      },
+      {
+        "id": "allLoss",
+        "op": "add",
+        "args": [
+          "basal",
+          "extra"
+        ],
+        "unit": "uM/s",
+        "uses": [
+          "count",
+          "loss"
+        ],
+        "why": "两项损失为并行出口。"
+      },
+      {
+        "id": "net",
+        "op": "sub",
+        "args": [
+          "ks",
+          "allLoss"
+        ],
+        "unit": "uM/s",
+        "uses": [
+          "count",
+          "loss"
+        ],
+        "why": "输入减去两个出口就是总受体的积累速率。"
+      }
+    ],
+    "equation_derivations": [
+      {
+        "model": "turnover",
+        "target": "var:theta",
+        "basis": "equilibrium",
+        "source": "R1#1",
+        "anchor": "rapid reversible binding",
+        "reason": "由两侧质量作用通量相等得到 kon L (1−theta)=koff theta，移项并除以 kon L+koff。",
+        "domain": "R>0，koff>0，L 非负且快平衡适用。",
+        "falsifier": "在同一游离浓度下，平衡占有率仍有历史依赖。",
+        "tests": [
+          {
+            "inputs": {
+              "L": 0,
+              "kon": 1,
+              "koff": 2
+            },
+            "expected": 0,
+            "why": "无配体"
+          },
+          {
+            "inputs": {
+              "L": 2,
+              "kon": 1,
+              "koff": 2
+            },
+            "expected": 0.5,
+            "why": "解离常数处半占有"
+          }
+        ],
+        "step": "occupied",
+        "residual_step": "balance"
+      },
+      {
+        "model": "turnover",
+        "target": "rate:turn",
+        "basis": "balance",
+        "source": "abstract",
+        "anchor": "surface receptor abundance",
+        "stoichiometry": {
+          "R": 1
+        },
+        "reason": "逐项统计总数。恒定合成是边界条件，独立一阶丢失分别作用于全部受体和被占据子集。两项均从储库扣除。",
+        "domain": "充分混合且单个受体的丢失概率在考察期内稳定",
+        "falsifier": "完全阻断合成后固定占有率下出现非指数衰减。",
+        "tests": [
+          {
+            "inputs": {
+              "ks": 2,
+              "kd": 1,
+              "R": 2,
+              "kl": 2,
+              "theta": 0
+            },
+            "expected": 0,
+            "why": "未结合时基线平衡"
+          },
+          {
+            "inputs": {
+              "ks": 2,
+              "kd": 1,
+              "R": 2,
+              "kl": 2,
+              "theta": 0.5
+            },
+            "expected": -2,
+            "why": "半占据多损失两个单位"
+          },
+          {
+            "inputs": {
+              "ks": 2,
+              "kd": 1,
+              "R": 2,
+              "kl": 1,
+              "theta": 0.5
+            },
+            "expected": -1,
+            "why": "其余量不变，只有占据相关的损失减半。"
+          }
+        ],
+        "step": "net"
+      },
+      {
+        "model": "turnover",
+        "target": "output:obs",
+        "basis": "measurement",
+        "source": "abstract",
+        "anchor": "surface receptor abundance",
+        "reason": "假设读数与总浓度采用相同标定。这是本合成例题的观测定义。",
+        "domain": "测量在线性定标范围内",
+        "falsifier": "同一总量下占有率改变导致读数改变。",
+        "tests": [
+          {
+            "inputs": {
+              "R": 0
+            },
+            "expected": 0,
+            "why": "空白"
+          },
+          {
+            "inputs": {
+              "R": 2
+            },
+            "expected": 2,
+            "why": "单位增益"
+          }
+        ],
+        "step": "R"
+      }
+    ],
+    "predictions": [
+      {
+        "model": "turnover",
+        "target": "rate:turn",
+        "before": 2,
+        "after": 3,
+        "input": "kl",
+        "relation": "ratio",
+        "factor": 0.5,
+        "why": "无配体稳态满足 ks=kd R。快结合近似下其余量相同，慢响应的初始斜率为 −kl R theta。",
+        "falsifier": "在上述条件下内化系数减半，初始下降速率绝对值却不减半。"
+      }
+    ],
+    "red_team": [
+      {
+        "id": "C1",
+        "target": "scale",
+        "challenge": "阶跃时刻能否直接使用快平衡？",
+        "response": "只讨论快弛豫层之后的初始慢响应。若时间尺度不分离，保留结合态动力学。",
+        "outcome": "accepted_limitation"
+      },
+      {
+        "id": "C2",
+        "target": "law",
+        "challenge": "速率与已占据受体浓度成正比是定律直接要求的吗？",
+        "response": "需要独立一阶损失假设，暂只给条件预测。",
+        "outcome": "accepted_limitation"
+      },
+      {
+        "id": "C3",
+        "target": "variable",
+        "challenge": "内部结合过程会改变表面受体总浓度吗？",
+        "response": "两个池内的正反向转移逐项抵消，只有跨界流失进入总量变化。",
+        "outcome": "kept"
+      }
+    ]
+  },
+  "spec": {
+    "schema_version": "bma.modelSpec.v1",
+    "name": "turnover",
+    "title": "Synthetic turnover example",
+    "kind": "ode",
+    "time": {
+      "unit": "s",
+      "start": 0,
+      "end": 10,
+      "n": 101
+    },
+    "compartments": [
+      {
+        "id": "cell",
+        "volume": 1,
+        "unit": "L"
+      }
+    ],
+    "variables": [
+      {
+        "id": "R",
+        "unit": "uM",
+        "initial": {
+          "value": 2
+        }
+      },
+      {
+        "id": "theta",
+        "kind": "algebraic",
+        "unit": "1",
+        "expression": "(kon*L)/((kon*L)+koff)"
+      }
+    ],
+    "parameters": [
+      {
+        "id": "ks",
+        "unit": "uM/s",
+        "value": {
+          "value": 2
+        }
+      },
+      {
+        "id": "kd",
+        "unit": "1/s",
+        "value": {
+          "value": 1
+        }
+      },
+      {
+        "id": "kl",
+        "unit": "1/s",
+        "value": {
+          "value": 2
+        }
+      },
+      {
+        "id": "L",
+        "unit": "uM",
+        "value": {
+          "value": 2
+        }
+      },
+      {
+        "id": "kon",
+        "unit": "1/(uM*s)",
+        "value": {
+          "value": 100
+        }
+      },
+      {
+        "id": "koff",
+        "unit": "1/s",
+        "value": {
+          "value": 200
+        }
+      }
+    ],
+    "reactions": [
+      {
+        "id": "turn",
+        "stoichiometry": {
+          "R": 1
+        },
+        "rate": {
+          "kind": "expression",
+          "expression": "ks-((kd*R)+(kl*(R*theta)))"
+        }
+      }
+    ],
+    "outputs": [
+      {
+        "id": "obs",
+        "unit": "uM",
+        "expression": "R"
+      }
+    ],
+    "metadata": {
+      "coupled_species": [
+        {
+          "definition": "(kon*L)/((kon*L)+koff)",
+          "id": "theta",
+          "unit": "1",
+          "identifiability_scope": "combination_only",
+          "basis": "fast_equilibrium"
+        }
+      ]
+    }
+  }
+}

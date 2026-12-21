@@ -89,9 +89,9 @@
       ],
       "predictions": [
         {
-          "if_true": "Reducing k_int by half should shift the dose-response curve right without changing the onset slope.",
-          "if_false": "If the onset slope also changes, a saturable internalization step is missing.",
-          "test": "Measure surface receptor time courses for two ligand doses before and after a partial k_int perturbation."
+          "if_true": "Starting from the ligand-free steady state, halving k_int halves the magnitude of the initial slow decline after the same ligand step, assuming fast binding.",
+          "if_false": "A different slope ratio under these conditions challenges the assumed loss law or the fast-equilibrium approximation.",
+          "test": "Compare the initial slow slopes at matched R and occupancy after the fast binding transient, varying only k_int."
         }
       ],
       "assumptions": [

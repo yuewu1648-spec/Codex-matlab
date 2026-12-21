@@ -5,7 +5,8 @@ function r = check(workDir, runDir, params)
 %   params.action:
 %     status      -> coverage / rounds / issues / can_stop (no mutation)
 %     goal        -> record the modeling question, objective, success criteria
-%     derivation  -> record the B3.5 mechanism-derivation dossier (BL-7)
+%     foundations -> BL-9 pre-model physical laws and unresolved balances
+%     derivation  -> record the B3.5 mechanism-derivation dossier
 %     references  -> append references (dir / JSON list / from_primary)
 %     round       -> append a self-check round: checks + issues + model snapshot
 %     freeze      -> freeze the current model specs (required before stop)
@@ -33,6 +34,12 @@ switch action
         % read-only
     case 'goal'
         [p, goalInfo] = applyGoal(p, params);
+    case 'foundations'
+        if ~bma.blind.internal.rulesAtLeast(p,'0.22.0') || ~isfield(params,'foundations')
+            error('bma:blind:foundations_invalid','需要 BL-9 运行及 foundations_json。');
+        end
+        p.foundations=bma.blind.internal.foundations(p,runDir,params.foundations);
+        p=invalidateReviews(p,runDir);
     case 'derivation'
         [p, specialInfo] = applyDerivation(workDir, runDir, p, params);
     case 'coupled_species'
@@ -51,7 +58,7 @@ switch action
         [p, roundInfo] = applyStop(workDir, runDir, p, params);
     otherwise
         error('bma:blind:unknown_action', ...
-            ['未知 action "%s"。可用：status / goal / derivation / coupled_species / equivalence / ' ...
+            ['未知 action "%s"。可用：status / goal / foundations / derivation / coupled_species / equivalence / ' ...
              'identifiability / references / round / freeze / stop。'], action);
 end
 
@@ -134,6 +141,20 @@ info = struct('recorded', true, 'question', question, ...
 end
 
 % ===========================================================================
+function p=invalidateReviews(p,runDir)
+% Keep issue history and attempts. Reviews of an earlier structure cannot count.
+if ~isempty(p.selfcheck.rounds) || ~isempty(p.selfcheck.small_rounds) || ~isempty(p.selfcheck.large_rounds)
+    old=struct('revision',p.derivation.revision,'sha256',p.derivation.sha256, ...
+        'small',{p.selfcheck.small_rounds},'large',{p.selfcheck.large_rounds});
+    bma.util.writeJsonAtomic(fullfile(runDir,'blind','derivations', ...
+        sprintf('reviews_rev%d.json',p.derivation.revision)),old);
+    p.selfcheck.rounds={}; p.selfcheck.small_rounds={}; p.selfcheck.large_rounds={};
+    p.selfcheck.rounds_completed=0; p.selfcheck.small_completed=0; p.selfcheck.large_completed=0;
+end
+p.model.frozen=false;
+p.selfcheck.stop=struct('met',false,'reasons',{{'前提或推导修订后须重新检验。'}});
+end
+
 function [p, info] = applyDerivation(workDir, runDir, p, params)
 % Record or revise the B3.5 mechanism-derivation dossier. The dossier is a
 % reasoning audit, not proof of mechanism; only freeze/round gates require it
@@ -149,17 +170,40 @@ end
 if ~isstruct(d)
     error('bma:blind:derivation_invalid', 'derivation_json 必须是 JSON 对象。');
 end
-if ~isfield(d, 'schema') || isempty(d.schema)
+stage='legacy';
+foundation=[];
+if bma.blind.internal.rulesAtLeast(p,'0.22.0')
+    [state,foundation]=bma.blind.internal.foundations(p,runDir);
+    if ~p.guard.sealed || ~state.valid || state.gaps>0
+        error('bma:blind:foundations_invalid','BL-9 需要封印、有效前提和闭合依据。%s 未闭合项 %d。',state.error,state.gaps);
+    end
+    if isfield(p.derivation,'revision') && isempty(strtrim(char(getStr(d,'revision_reason',''))))
+        error('bma:blind:derivation_invalid','修订时请写 revision_reason，指出哪一前提或步骤被何种证据推翻。');
+    end
+    stage='physical';
+    for key={'boundary','targets','scales','balances'}
+        if isfield(d,key{1}) && ~isequaln(d.(key{1}),foundation.(key{1}))
+            error('bma:blind:derivation_invalid','不能更改已登记前提 %s。',key{1});
+        end
+        d.(key{1})=foundation.(key{1});
+    end
+elseif ~isfield(d, 'schema') || isempty(d.schema)
     d.schema = 'bma.mechanismDerivation.v1';
 end
-v = bma.blind.internal.validateMechanismDerivation(d);
+v = bma.blind.internal.validateMechanismDerivation(d,stage);
 if ~v.valid
     error('bma:blind:derivation_invalid', ...
         '机制推导档案不合法：%s', strjoin(v.errors, '；'));
 end
 
+expanded={};
 if bma.blind.internal.rulesAtLeast(p,'0.21.0')
-    bma.blind.internal.auditEquations(p,runDir,d);
+    [~,expanded]=bma.blind.internal.auditEquations(p,runDir,d);
+end
+if strcmp(stage,'physical')
+    p=invalidateReviews(p,runDir);
+    v.stats.steps=numel(d.steps);
+    v.stats.predictions=numel(d.predictions);
 end
 prevRev = 0;
 if isfield(p, 'derivation') && isstruct(p.derivation) && isfield(p.derivation, 'revision')
@@ -179,7 +223,7 @@ if prevRev > 0 && isfile(curJson)
     end
 end
 bma.util.writeJsonAtomic(curJson, d);
-mdAbs = bma.blind.internal.writeMechanismDerivation(runDir, d, revision);
+mdAbs = bma.blind.internal.writeMechanismDerivation(runDir,d,revision,foundation,expanded);
 sha = bma.util.sha256File(curJson);
 if isempty(sha)
     error('bma:blind:derivation_invalid', '无法计算推导档案 SHA-256。');
@@ -187,7 +231,7 @@ end
 relJson = bma.util.relPath(workDir, curJson);
 relMd = bma.util.relPath(workDir, mdAbs);
 p.derivation = struct('data', d, 'revision', revision, ...
-    'submitted_at', bma.util.nowIso(), 'sha256', sha, ...
+    'submitted_at', bma.util.nowIso(), 'sha256', sha, 'digest_mode','content', ...
     'path', relJson, 'markdown_path', relMd);
 hist = {};
 if isfield(p, 'derivation_history') && ~isempty(p.derivation_history)
@@ -209,6 +253,7 @@ end
 info = struct('revision', revision, 'sha256', sha, 'path', relJson, ...
     'markdown_path', relMd, 'stats', v.stats, ...
     'selected', v.stats.selected, 'model_class', v.stats.model_class);
+if ~isempty(expanded),info.expanded=expanded;end
 end
 
 % ===========================================================================
@@ -328,6 +373,7 @@ if fromPrimary
     refOpts.bib_citations = bib.citations;
     warnings = [warnings, w, bib.warnings];
 end
+refOpts.legacy_primary=~isfield(p.primary,'digest_mode');
 [newRefs, w2] = bma.blind.internal.buildReferences(workDir, runDir, ...
     char(p.primary.source_path), char(p.primary.sha256), refOpts);
 warnings = [warnings, w2];
@@ -449,6 +495,22 @@ if strcmp(scope, 'large') && bma.blind.internal.rulesAtLeast(p, '0.20.0') && ...
         ['新协议的每个大自检必须包含名为 mechanism_audit 的检查项：复核当前尺度/守恒/通量依据与相反机制，' ...
          '写明结构是维持、修订还是被新证据推翻，并给出证据。']);
 end
+if strcmp(scope,'large') && bma.blind.internal.rulesAtLeast(p,'0.22.0')
+    steps=bma.blind.internal.asStructList(p.derivation.data.steps);
+    for k=find(strcmp(checkNames,'mechanism_audit'))
+        a=checks{k};
+        step=getStr(a,'step','');
+        if strcmpi(strtrim(a.result),'skipped') || ~any(cellfun(@(x)strcmp(x.id,step),steps))
+            error('bma:blind:mechanism_audit_invalid','BL-9 机制审查须指明本版步骤 step，不能跳过。');
+        end
+        for j=1:numel(p.selfcheck.large_rounds)
+            past=bma.blind.internal.asStructList(p.selfcheck.large_rounds{j}.checks);
+            if any(cellfun(@(x)strcmpi(x.name,'mechanism_audit') && strcmp(strtrim(x.evidence),strtrim(a.evidence)),past))
+                error('bma:blind:mechanism_audit_invalid','BL-9 不得重复使用同一条大自检证据。');
+            end
+        end
+    end
+end
 issueInputs = bma.blind.internal.asStructList(getField(rd, 'issues', {}));
 if hasFail && isempty(issueInputs)
     error('bma:blind:round_invalid', ...
@@ -458,6 +520,10 @@ modelInputs = bma.blind.internal.asStructList(getField(rd, 'model_specs', {}));
 modelSpecs = hashModels(workDir, modelInputs);
 if bma.blind.internal.rulesAtLeast(p,'0.21.0')
     auditPrimary(workDir,runDir,p,modelSpecs);
+end
+if strcmp(scope,'large') && bma.blind.internal.rulesAtLeast(p,'0.22.0') && ...
+        ~any(cellfun(@(x)strcmpi(x.role,'primary'),modelSpecs))
+    error('bma:blind:mechanism_audit_invalid','大自检须附上当前实际推导的主模型文件。');
 end
 prevModelHashes = previousModelHashes(p);
 
@@ -1228,7 +1294,7 @@ for k = 1:numel(modelInputs)
     d = dir(absPath);
     models{end + 1} = struct('name', name, ...
         'spec_path', bma.util.relPath(workDir, absPath), ...
-        'sha256', sha, 'bytes', d(1).bytes, ...
+        'sha256', sha, 'digest_mode','content', 'bytes', d(1).bytes, ...
         'role', lower(strtrim(char(getStr(m, 'role', 'primary'))))); %#ok<AGROW>
 end
 end
@@ -1421,6 +1487,7 @@ for k = 1:numel(eqEntries)
 end
 r.equivalence.module_ids = eqMods;
 r.identifiability = st.identifiability;
+if isfield(st,'foundations'), r.foundations=st.foundations; end
 if isfield(st, 'derivation')
     r.derivation = st.derivation;
 else
@@ -1465,11 +1532,22 @@ if st.coverage.total == 0
     steps{end + 1} = 'bma_blind_check action:"references" 追加全部参考文献';
     return
 end
-if st.coverage.read < st.coverage.total
+if st.coverage.pending>0 || (~isfield(st,'foundations') && st.coverage.read < st.coverage.total)
     steps{end + 1} = '用 bma_blind_note 逐篇登记剩余参考文献（quote 会被逐字校验）';
     return
 end
-if bma.blind.internal.rulesAtLeast(p, '0.20.0')
+if isfield(st,'foundations')
+    if ~st.foundations.valid
+        steps{end+1}='先用 action="foundations" 登记基本定律、证据、假设和未闭合关系，见 references/bl-foundations.md。';
+        return
+    elseif st.foundations.gaps>0
+        steps{end+1}='存在未闭合项。交付部分推导和所需证据，保持封印。取得依据后再修订前提。';
+        return
+    elseif ~st.derivation.valid
+        steps{end+1}='用 action="derivation" 提交逐步运算、原式回代和预先登记的预测，核验后再写规格。';
+        return
+    end
+elseif bma.blind.internal.rulesAtLeast(p, '0.20.0')
     ds = st.derivation;
     if ~ds.exists || ~ds.valid
         steps{end + 1} = ['B3.5 机制推导门（BL-7）：先 bma_blind_check action:"derivation" ' ...

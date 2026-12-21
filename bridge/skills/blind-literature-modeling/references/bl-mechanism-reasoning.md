@@ -1,4 +1,6 @@
-# B3.5 通用机制推导门（BL-7，rules_version ≥ 0.20.0）
+# B3.5 历史协议的机制推导（0.20 与 0.21）
+
+0.22.0 使用 `references/bl-foundations.md`，本文件仅为其提供 targets、scales、balances、red_team 等字段的参考。候选数量和选模规则只用于旧任务。
 
 本文件是 `blind-literature-modeling` 的按需参考：**读完参考文献、写第一份 spec 之前**，以及每次改变模型族、状态变量或关键闭合关系之前加载。
 
@@ -10,7 +12,7 @@
 
 ## 0. 何时提交、何时修订
 
-- 新协议（`rules_version>=0.20.0`）在 B3 读完当前清单后、写模型前提交 `derivation_json`。
+- 旧协议（0.20 或 0.21）在 B3 读完当前清单后、写模型前提交 `derivation_json`。
 - 未提交：首轮 `action:"round"`、`action:"freeze"` 被 `BMA_DERIVATION_MISSING` 拒绝；`status` 的 `can_stop=false` 且原因含“机制推导”。
 - 每轮大自检的 `checks` 必须包含 `name:"mechanism_audit"`（大小写不敏感）：用本轮数值/证据判断结构是维持、修订还是被推翻。未提供被 `BMA_MECHANISM_AUDIT_MISSING` 拒绝。
 - 发现新文献、关键仿真失败、参数矛盾、大自检改变结构、或红队提出致命质疑后，**重新提交**同 schema 的更新档案。`revision` 自动递增，旧版归档到 `blind/derivations/derivation_rev<N>.json|.md`。提交新修订会使旧 freeze 失效，须重新验证并 freeze。

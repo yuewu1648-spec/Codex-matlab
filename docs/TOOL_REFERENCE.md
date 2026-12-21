@@ -191,11 +191,13 @@ Codex 通过 bma MCP 服务调用 26 个工具。每次请求都要传相同的 
 - PDF 处理优先使用用户指定的解释器或 BMA_PYTHON，其次使用本项目的 .venv、MATLAB 已加载的 Python 或 PATH。
 - 测试：`test_io_figures` 的 `vector_figure.pdf` 产出 890×723 `vector_render`。
 
-## 0.15.0 BLIND-LIT 盲建模
+## BLIND-LIT 盲建模
+
+Codex 新运行默认为 BL-9。`first_principles` 与 `derive_first` 仅在启动时设置。旧版按登记规则执行。
 
 四个新工具 + `blind.*` RPC 方法；完整数据模型/停止判据见 `docs/BLIND_PROTOCOL.md`。
 
-- `bma_blind_start {primary_path, abstract_path?, references_dir?, references_json?, from_primary?, min_rounds=3, budget_seconds=0, max_references=300, force?, run_dir?}`
+- `bma_blind_start {primary_path, abstract_path?, references_dir?, references_json?, from_primary?, first_principles?, derive_first?, min_small_rounds=5, min_large_rounds=4, budget_seconds=0, max_references=300, force?, run_dir?}`
   - 只抽取并返回主文献**摘要**；写 `blind/primary_abstract.md`（唯一可读的主文献内容）。
   - 参考文献可来自目录（递归）、JSON 清单、或主文献 References 题录；目录/清单按规范路径 + SHA-256 排除主文献。
   - 写 run 级协议与**工作区级** `<work_dir>/.bma/blind/seals.json`；`bma_literature_ingest` 对封印主文献返回 `BMA_SEALED`（新建 run 也拦截）。
@@ -206,6 +208,7 @@ Codex 通过 bma MCP 服务调用 26 个工具。每次请求都要传相同的 
 - `bma_blind_check {run_dir, action}`
   - `status`：只读；返回 coverage、rounds、issues、can_stop + 未满足原因、下一步。
   - `goal`：`{question≥40, objective?, success_criteria[≥2], out_of_scope?}`。
+  - `foundations` 在 0.22.0 接收 `foundations_json`，返回 `foundations.sha256` 与缺口数。`derivation` 接收 `derivation_json`，返回 `derivation_result.expanded`。详见 [字段和验证范围](../bridge/skills/blind-literature-modeling/references/bl-foundations.md)。
   - `references`：追加 `references_dir` / `references` / `from_primary`，保留已有笔记与 id。
   - `round`：`{summary≥80, checks[≥3,{name,result,evidence}], issues[...], model_specs[...], elapsed_seconds?}`；新问题自动 `I<n>`；`fixed` 需 fix/fix_kind/evidence；`impossible` 需 reason/why_general/evidence；`over_budget` 需 budget 且 spent≥2×limit；`fix_kind=model` 必须有 hash 变化的 spec（且 spec 必须 validate 通过）。
   - `freeze`：`models[{name,spec_path,role}]`，逐 spec `bma.spec.validate`，记录版本与 SHA-256。

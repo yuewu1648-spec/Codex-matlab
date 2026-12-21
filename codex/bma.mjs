@@ -29,8 +29,12 @@ export function prepare(name, args = {}) {
   for (const [key, field] of Object.entries(tool.parameters)) {
     if (field.required && (!Object.hasOwn(args, key) || args[key] === '')) throw Error('Missing: ' + key)
   }
-  // Codex opts new research into BL-8. Raw bridge and stored BL-7 runs remain compatible.
-  if (name === 'bma_blind_start' && args.derive_first === undefined) args = {...args, derive_first:true}
+  // Only the creation of a Codex run selects defaults. Resume uses the stored protocol.
+  if (name === 'bma_blind_start') {
+    const derive = args.derive_first ?? true
+    if (!derive && args.first_principles) throw Error('first_principles requires derive_first')
+    args = {...args, derive_first:derive, first_principles:args.first_principles ?? derive}
+  }
   return { name, method: tool.method, target: isHeavyMethod(tool.method) ? 'worker' : 'control',
     params: tool.buildParams(args), timeoutMs: Math.max(60_000, tool.timeoutMs - 20_000) }
 }

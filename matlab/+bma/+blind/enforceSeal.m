@@ -66,6 +66,8 @@ end
 h = char(getStr(primary, 'sha256', ''));
 if ~isempty(h) && ~isempty(srcSha) && strcmpi(h, srcSha)
     tf = true;
+elseif ~isfield(primary,'digest_mode') && ~isempty(h)
+    tf = strcmpi(h,bma.util.sha256File(srcAbs,true));
 end
 end
 

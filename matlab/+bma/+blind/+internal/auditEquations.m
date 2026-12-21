@@ -1,8 +1,10 @@
-function count=auditEquations(p,runDir,d,spec)
+function [count,expanded]=auditEquations(p,runDir,d,spec)
 %AUDITEQUATIONS BL-8. Replay substitutions, verify evidence and compare to code.
 % This is a necessary consistency check. It cannot judge scientific entailment.
 if nargin<4, spec=[]; end
-candidates=list(d.candidates);
+expanded={};
+physical=bma.blind.internal.rulesAtLeast(p,'0.22.0');
+candidates=list(field(d,'candidates',{}));
 for c=1:numel(candidates)
     if strcmp(candidates{c}.id,d.selection.chosen)
         laws=list(candidates{c}.process_laws);
@@ -14,6 +16,9 @@ for c=1:numel(candidates)
 end
 rows=list(field(d,'equation_derivations',{}));
 need(~isempty(rows),'缺少 equation_derivations。经验式只能作为探索性对照。');
+if physical
+    [rows,expressions]=bma.blind.internal.deriveSteps(p,runDir,d,rows,spec);
+end
 keys={}; bound={}; refUsed=false;
 for j=1:numel(rows)
     q=rows{j};
@@ -27,19 +32,27 @@ for j=1:numel(rows)
     for name={'reason','domain','falsifier'}
         need(numel(txt(q,name{1}))>=8,[key ' 应说明 ' name{1}]);
     end
-    need(strcmp(txt(q,'candidate'),d.selection.chosen),[key ' 与选中的候选不一致']);
-    isRef=evidence(p,runDir,q);
+    if ~physical
+        need(strcmp(txt(q,'candidate'),d.selection.chosen),[key ' 与选中的候选不一致']);
+    end
+    isRef=bma.blind.internal.checkAnchor(p,runDir,q);
     if ~startsWith(tag,'output:'), refUsed=refUsed||isRef; end
     if startsWith(tag,'rate:')
         need(isfield(q,'stoichiometry') && isstruct(q.stoichiometry) && ~isempty(fieldnames(q.stoichiometry)),...
             [key ' 缺少有符号的收支系数']);
         need(~ismember(basis,{'measurement','definition'}),[key ' 动力学通量不能仅由定义给出']);
     end
-    expr=expand(q);
+    if physical
+        expr=expressions{j};
+        expanded{end+1}=struct('model',model,'target',tag,'expression',expr, ...
+            'residual',field(q,'residual','')); %#ok<AGROW>
+    else
+        expr=expand(q);
+    end
     if ismember(basis,{'definition','boundary'})
         need(atom(expr),[key ' 定义和已知边界限于直接变量或常量']);
     end
-    if ~atom(expr)
+    if ~physical && ~atom(expr)
         need(~isempty(fieldnames(q.substitutions)),[key ' 非平凡关系必须展示中间量代入']);
     end
     probes(q,expr);
@@ -72,27 +85,6 @@ if ~isempty(spec)
     need(~isempty(required) && isempty(missing),[spec.name ' 缺少实际模型的推导 ' strjoin(missing,', ')]);
 end
 count=numel(rows);
-end
-
-function isRef=evidence(p,runDir,q)
-src=txt(q,'source'); anchor=txt(q,'anchor');
-need(numel(anchor)>=6,'证据片段过短');
-isRef=~strcmp(src,'abstract');
-if ~isRef
-    original=p.primary.abstract.text;
-else
-    parts=regexp(src,'^([A-Za-z][A-Za-z0-9_-]*)#([1-9][0-9]*)$','tokens','once');
-    need(~isempty(parts),'引用格式须为 abstract 或 R1#1 等已核验笔记编号');
-    refs=list(p.references); id=parts{1};
-    k=find(cellfun(@(x)strcmp(x.id,id),refs),1);
-    need(~isempty(k) && isequal(field(refs{k},'verified',false),true),[src ' 未通过引文核验']);
-    n=bma.util.readJson(fullfile(runDir,'blind','notes',[id '.json']));
-    need(strcmp(n.reference.id,id) && strcmp(n.verification.status,'verified'),[src ' 证据不一致']);
-    claims=list(n.note.claims); idx=str2double(parts{2});
-    need(idx<=numel(claims),[src ' 无此条证据']);
-    original=claims{idx}.quote;
-end
-need(contains(regexprep(original,'\s+',' '),regexprep(anchor,'\s+',' ')),[src ' 证据原句无法定位']);
 end
 
 function expr=expand(q)

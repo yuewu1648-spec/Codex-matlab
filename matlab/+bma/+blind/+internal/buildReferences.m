@@ -83,6 +83,11 @@ end
             return
         end
         sha = bma.util.sha256File(absPath);
+        if isfield(opts,'legacy_primary') && opts.legacy_primary && ...
+                any(strcmp(seenKeys,['sha:' bma.util.sha256File(absPath,true)]))
+            warnings{end+1}='按旧记录排除可能与封印文件相同的来源。';
+            return
+        end
         hkey = '';
         if ~isempty(sha)
             hkey = ['sha:' lower(sha)];

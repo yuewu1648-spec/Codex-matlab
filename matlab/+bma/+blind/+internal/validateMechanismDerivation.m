@@ -1,9 +1,10 @@
-function result = validateMechanismDerivation(d)
+function result = validateMechanismDerivation(d, stage)
 %VALIDATEMECHANISMDERIVATION Validate the domain-neutral B3.5 reasoning dossier.
 %   The gate checks completeness and internal consistency of the derivation
 %   record (boundary, targets, scales, balances/constraints, >=2 mechanistic
 %   candidates, predictions and red-team review). It cannot judge whether the
 %   chosen physics is correct; B3.5 and the large self-checks must still do so.
+if nargin < 2, stage='legacy'; end
 result = struct('valid', false, 'errors', {{}}, 'stats', struct());
 errors = {};
 if ~isstruct(d)
@@ -12,7 +13,11 @@ if ~isstruct(d)
 end
 
 schema = strtrim(textOf(d, 'schema'));
-if ~isempty(schema) && ~strcmp(schema, 'bma.mechanismDerivation.v1')
+if strcmp(stage,'foundations')
+    if ~strcmp(schema,'bma.foundations.v1'), errors{end+1}='需要 bma.foundations.v1。'; end
+elseif strcmp(stage,'physical')
+    if ~strcmp(schema,'bma.physicalDerivation.v1'), errors{end+1}='需要 bma.physicalDerivation.v1。'; end
+elseif ~isempty(schema) && ~strcmp(schema, 'bma.mechanismDerivation.v1')
     errors{end + 1} = 'schema 必须是 bma.mechanismDerivation.v1。';
 end
 e = needText(d, 'boundary', 30);
@@ -86,7 +91,21 @@ for k = 1:numel(balances)
     errors = add(needText(b, 'basis', 2, [pfx '.basis']), errors);
 end
 
-% ---- candidate mechanisms ------------------------------------------------
+if strcmp(stage,'foundations')
+    result.errors=errors;
+    result.valid=isempty(errors);
+    return
+end
+% BL-9 derives the structure from the registered physical relations.
+if strcmp(stage,'physical')
+    candidates={};
+    sel=[];
+    errors = add(needEnum(d,'model_class',{'ode','dae','dde','pde','stochastic','discrete','agent_based','statistical','hybrid','other'},'derivation'),errors);
+    if isfield(d,'candidates') || isfield(d,'selection')
+        errors{end+1}='BL-9 不接受整套候选和预选模型。分歧须定位到具体前提。';
+    end
+else
+% ---- candidate mechanisms (BL-7 / BL-8 only) ------------------------------
 candidates = asStructList(getVal(d, 'candidates', {}));
 if numel(candidates) < 2
     errors{end + 1} = 'candidates 至少 2 个真正不同的候选机制（不是仅改写同一公式）。';
@@ -185,6 +204,7 @@ else
     errors = add(needText(sel, 'what_would_change', 15, 'selection.what_would_change'), errors);
 end
 
+end
 % ---- red-team review -----------------------------------------------------
 red = asStructList(getVal(d, 'red_team', {}));
 if numel(red) < 3
@@ -230,7 +250,10 @@ result.valid = isempty(errors);
 result.stats = struct('targets', numel(targets), 'scales', numel(scales), ...
     'balances', numel(balances), 'candidates', numel(candidates), ...
     'red_team', numel(red));
-if isstruct(sel)
+if strcmp(stage,'physical')
+    result.stats.selected = 'derived';
+    result.stats.model_class = textOf(d,'model_class');
+elseif isstruct(sel)
     result.stats.selected = strtrim(textOf(sel, 'chosen'));
     for k = 1:numel(candidates)
         if isstruct(candidates{k}) && strcmp(strtrim(textOf(candidates{k}, 'id')), result.stats.selected)

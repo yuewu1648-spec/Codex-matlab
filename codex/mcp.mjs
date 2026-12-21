@@ -109,6 +109,18 @@ export function createHost({open=openProject,idleMs=idleDelay(),workspace=null}=
       for (const field of ['run_dir','spec_path','valid','can_stop','report_path','timeseries_path','protocol_path','ok']) {
         if (Object.hasOwn(result,field)) details[field] = result[field]
       }
+      if (name === 'bma_blind_start' || name === 'bma_blind_check') {
+        details.rules_version = result.rules_version
+        if (result.foundations) {
+          const {valid,revision,sha256,gaps,path,markdown_path,error} = result.foundations
+          details.foundations = {valid,revision,sha256,gaps,path,markdown_path,error}
+          const derivation = result.derivation_result
+          if (derivation) {
+            const {revision,path,markdown_path,stats,expanded} = derivation
+            details.derivation_result = {revision,path,markdown_path,stats,expanded}
+          }
+        }
+      }
       // Only return the compact overlay status and paths, never input series or images.
       if (name === 'bma_report_build' && result.figure_overlays) {
         const {status,panels,overlaid,files,warnings} = result.figure_overlays

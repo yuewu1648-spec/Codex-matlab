@@ -29,8 +29,25 @@ test('MCP discovery maps required fields and offers no generic MATLAB interprete
     assert.ok(!t.name.includes('eval'))
   }
   const note=tools.find(t=>t.name==='bma_blind_note')
+  assert.ok(tools.find(t=>t.name==='bma_blind_start').inputSchema.properties.first_principles)
+  assert.ok(tools.find(t=>t.name==='bma_blind_check').inputSchema.properties.foundations_json)
   assert.deepEqual(note.inputSchema.required,['project','run_dir','reference_id','note_json'])
   assert.equal((await host.dispatch(rpc('tools/call',2,{name:'dev.eval'}))).error.code,-32602)
+  await host.shutdown()
+})
+
+test('BL-9 supplies the snapshot id and expanded formulas without forwarding raw records',async()=>{
+  const {host,call}=await connect({open:()=>({
+    async call(){return {summary:'BL-9',result:{rules_version:'0.22.0',
+      foundations:{sha256:'registered',gaps:0,notes:'private'},
+      derivation_result:{expanded:[{target:'rate:r',expression:'k*x'}]},primary:{text:'sealed'}}}},
+    async close(){}
+  })})
+  const {structuredContent:r}=await call('bma_blind_check',1,{action:'status',run_dir:'r'})
+  assert.equal(r.rules_version,'0.22.0')
+  assert.equal(r.foundations.sha256,'registered')
+  assert.equal(r.derivation_result.expanded[0].expression,'k*x')
+  assert.ok(!('primary' in r) && !('notes' in r.foundations))
   await host.shutdown()
 })
 

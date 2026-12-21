@@ -1,13 +1,20 @@
-function file = writeMechanismDerivation(runDir, d, revision)
+function file = writeMechanismDerivation(runDir, d, revision, foundation, expanded)
 %WRITEMECHANISMDERIVATION Render the B3.5 reasoning dossier as Markdown.
 %   file = bma.blind.internal.writeMechanismDerivation(runDir, d, revision)
 file = fullfile(runDir, 'blind', 'mechanism_derivation.md');
 if nargin < 3 || isempty(revision), revision = 1; end
 L = {};
-L{end + 1} = '# 机制推导档案（B3.5 / BL-7）';
+physical=nargin>=5 && ~isempty(foundation);
+if physical
+    L{end+1}='# 从基本定律到模型方程（BL-9）';
+    L{end+1}=['依据前提快照 `' d.foundation_sha256 '`'];
+    if isfield(d,'revision_reason'), L{end+1}=['修订原因 ' d.revision_reason]; end
+else
+    L{end + 1} = '# 机制推导档案（B3.5 / BL-7）';
+end
 L{end + 1} = '';
-L{end + 1} = sprintf('- 修订：%d；schema：`%s`', double(revision), char(string(getStr(d, 'schema', 'bma.mechanismDerivation.v1'))));
-L{end + 1} = '- 用途：写模型规格前的通用机制推理记录。它只约束推理是否被明示，不等同于模型正确或已验证。';
+L{end + 1} = sprintf('- 第 %d 版，记录格式为 `%s`', double(revision), char(string(getStr(d, 'schema', 'bma.mechanismDerivation.v1'))));
+L{end + 1} = '- 本记录用于核对推导与模型实现。机制是否成立还需独立证据。';
 L{end + 1} = '';
 L{end + 1} = '## 1. 系统边界';
 L{end + 1} = '';
@@ -52,6 +59,51 @@ for k = 1:numel(items)
         tc(getStr(x, 'basis', ''))); %#ok<AGROW>
 end
 L{end + 1} = '';
+if physical
+    L{end+1}='## 5. 基本定律、已知结论、证据与假设';
+    labels=struct('law','定律','result','已知结论','evidence','证据','assumption','额外假设');
+    items=asStructList(foundation.principles);
+    for k=1:numel(items)
+        x=items{k};
+        L{end+1}='';
+        L{end+1}=strtrim(sprintf('**%s · %s**  %s',x.id,labels.(x.kind),getStr(x,'name','')));
+        L{end+1}='';
+        L{end+1}=sprintf('%s。适用条件为%s。%s',x.statement,x.domain,getStr(x,'applies',''));
+        if isfield(x,'source'),L{end+1}=strtrim(['- 依据为 ' x.source '  ' getStr(x,'anchor','')]);end
+        if isfield(x,'falsifier'),L{end+1}=['- 可推翻它的观测为' x.falsifier];end
+    end
+    L{end+1}='';
+    L{end+1}='### 符号表';
+    L{end+1}='';
+    items=asStructList(foundation.symbols);
+    for k=1:numel(items)
+        x=items{k}; L{end+1}=sprintf('- `%s` (%s, %s) %s',x.id,x.unit,x.role,x.meaning);
+    end
+    L{end+1}='';
+    L{end+1}='## 6. 逐步推导和预登记预测';
+    L{end+1}='';
+    signs=struct('mass_action',' × ','mul',' × ','div',' / ','add',' + ','sub',' − ','pow',' ^ ');
+    items=asStructList(d.steps);
+    for k=1:numel(items)
+        x=items{k};
+        if isfield(signs,x.op)
+            rhs=strjoin(asCellstr(x.args),signs.(x.op));
+        else
+            rhs=[x.op '(' strjoin(asCellstr(x.args),', ') ')'];
+        end
+        L{end+1}=sprintf('%d. `%s = %s` [%s]。%s（依据 %s）',k,x.id,rhs, ...
+            x.unit,x.why,strjoin(asCellstr(x.uses),', '));
+    end
+    L{end+1}='';
+    items=asStructList(d.predictions);
+    for k=1:numel(items)
+        x=items{k}; relation=x.relation;
+        if strcmp(relation,'ratio'),relation=sprintf('倍数 %g',x.factor);end
+        L{end+1}=sprintf('- `%s / %s` 仅改变 %s，从检验点 %d 到 %d 预期%s。%s 反证条件为%s', ...
+            x.model,x.target,x.input,x.before,x.after,relation,x.why,x.falsifier);
+    end
+    L{end+1}='';
+else
 L{end + 1} = '## 5. 候选机制';
 L{end + 1} = '';
 items = asStructList(getField(d, 'candidates', {}));
@@ -108,6 +160,7 @@ L{end + 1} = sprintf('- **保留候选**：`%s`', char(string(getStr(sel, 'chose
 L{end + 1} = sprintf('- **理由**：%s', char(string(getStr(sel, 'rationale', ''))));
 L{end + 1} = sprintf('- **何种新证据/检验会改变选择**：%s', char(string(getStr(sel, 'what_would_change', ''))));
 L{end + 1} = '';
+end
 L{end + 1} = '## 7. 红队审查';
 L{end + 1} = '';
 L{end + 1} = '| id | 审查对象 | 质疑 | 回应 | 结果 | 相应修改 |';
@@ -129,8 +182,15 @@ if isfield(d,'equation_derivations')
         q=rows{j};
         L{end+1}=sprintf('### %s / %s',tc(q.model),tc(q.target));
         L{end+1}=sprintf('- %s · %s · %s',tc(q.basis),tc(q.source),tc(q.anchor));
-        L{end+1}=['- 原始关系 ' tc(q.premise)];
-        L{end+1}=['- 代入 ' tc(jsonencode(q.substitutions))];
+        if physical
+            L{end+1}=['- 步骤 `' q.step '` 展开得到 `' expanded{j}.expression '`'];
+            if ~isempty(expanded{j}.residual)
+                L{end+1}=['- 代回原关系 `' expanded{j}.residual ' = 0`'];
+            end
+        else
+            L{end+1}=['- 原始关系 ' tc(q.premise)];
+            L{end+1}=['- 代入 ' tc(jsonencode(q.substitutions))];
+        end
         if isfield(q,'residual') && ~isempty(q.residual)
             L{end+1}=['- 原关系回代 ' tc(q.residual) ' = 0'];
         end

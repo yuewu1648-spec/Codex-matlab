@@ -1,4 +1,4 @@
-function h = sha256File(path)
+function h = sha256File(path, legacyRead)
 %SHA256FILE Lowercase SHA-256 hex digest of a file ('' when unavailable).
 %   h = bma.util.sha256File(path)
 %
@@ -13,17 +13,27 @@ if exist(p, 'file') ~= 2
 end
 try
     md = java.security.MessageDigest.getInstance('SHA-256');
-    fis = java.io.FileInputStream(p);
-    cleaner = onCleanup(@() fis.close()); %#ok<NASGU>
-    buf = zeros(1, 65536, 'int8');
-    while true
-        n = fis.read(buf, 0, numel(buf));
-        if n < 0
-            break
+    if nargin>1 && legacyRead
+        % Compatibility only for records created before 2.4. Never write
+        % new records this way. MATLAB passes a copy of the Java buffer.
+        fis = java.io.FileInputStream(p);
+        cleaner = onCleanup(@() fis.close()); %#ok<NASGU>
+        buf = zeros(1, 65536, 'int8');
+        while true
+            n = fis.read(buf, 0, numel(buf));
+            if n < 0, break; end
+            if n > 0, md.update(buf(1:n)); end
         end
-        if n > 0
-            md.update(buf(1:n));
+    else
+        fid=fopen(p,'rb');
+        if fid<0, return; end
+        cleaner=onCleanup(@() fclose(fid)); %#ok<NASGU>
+        while true
+            bytes=fread(fid,65536,'*int8');
+            if isempty(bytes),break;end
+            md.update(bytes);
         end
+        if ~feof(fid) || ftell(fid)~=java.io.File(p).length(),return;end
     end
     digest = typecast(md.digest(), 'uint8');
     h = lower(sprintf('%02x', digest));

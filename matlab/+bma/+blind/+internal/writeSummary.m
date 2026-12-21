@@ -131,7 +131,12 @@ lines{end + 1} = sprintf('- 清单：%s；open %d / total %d（%s）', ...
     double(getNum(ident, 'open', 0)), double(getNum(ident, 'total', 0)), ...
     char(getStr(ident, 'status', 'missing')));
 lines{end + 1} = '';
-lines{end + 1} = '## 机制推导档案（B3.5 / BL-7）';
+physical=bma.blind.internal.rulesAtLeast(p,'0.22.0');
+if physical
+    lines{end+1}='## 从基本定律到方程（B3.5 / BL-9）';
+else
+    lines{end+1}='## 机制推导档案（B3.5 / BL-7）';
+end
 lines{end + 1} = '';
 hasDeriv = isfield(st, 'derivation') && isstruct(st.derivation) && ...
     isfield(st.derivation, 'exists') && st.derivation.exists;
@@ -139,10 +144,17 @@ if ~hasDeriv
     lines{end + 1} = '- 未登记（rules_version ≥0.20.0 时首轮自检/freeze/stop 会被阻塞）';
 else
     ds = st.derivation;
+    if physical
+        lines{end+1}=sprintf('- BL-9 前提见 `%s`。第 %d 版推导由 %d 步得到 %d 条关系，核对了 %d 项预登记预测。详见 `blind/mechanism_derivation.md`。', ...
+            p.foundations.path,ds.revision,ds.stats.steps,ds.stats.equations,ds.stats.predictions);
+        lines{end+1}='- 计算检验限于所列条件。定律的适用性、实测支持和未验证假设需分别说明。';
+    else
     lines{end + 1} = sprintf('- 修订 %d；SHA-256 `%s`；选中候选 `%s`（`%s`）；Markdown：`blind/mechanism_derivation.md`', ...
         double(ds.revision), char(ds.sha256), char(ds.selected), char(ds.model_class));
+    end
     d = getField(p.derivation, 'data', struct());
     lines{end + 1} = ['- 系统边界：' mdOneLine(char(getStr(d, 'boundary', '')))];
+    if ~physical
     if bma.blind.internal.rulesAtLeast(p,'0.21.0')
         lines{end+1}=sprintf('- BL-8 逐式推导共 %d 项。详见 mechanism_derivation.md 的原始关系、适用范围及反证条件。数值检验只表示所列输入点的一致性。',numel(getField(d,'equation_derivations',{})));
     end
@@ -159,6 +171,7 @@ else
     sel = getField(d, 'selection', struct());
     lines{end + 1} = ['- 选择理由：' mdOneLine(char(getStr(sel, 'rationale', '')))];
     lines{end + 1} = ['- 会改变选择的证据：' mdOneLine(char(getStr(sel, 'what_would_change', '')))];
+    end
     red = bma.blind.internal.asStructList(getField(d, 'red_team', {}));
     counts = struct('kept', 0, 'revised', 0, 'accepted_limitation', 0, 'rejected_candidate', 0);
     for k = 1:numel(red)

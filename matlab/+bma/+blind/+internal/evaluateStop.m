@@ -137,7 +137,16 @@ end
 % ---- BL-7: B3.5 mechanism-derivation dossier -----------------------------
 if bma.blind.internal.rulesAtLeast(p, '0.20.0')
     deriv = bma.blind.internal.derivationStatus(p, runDir);
-    if ~deriv.exists
+    if bma.blind.internal.rulesAtLeast(p,'0.22.0')
+        foundations=bma.blind.internal.foundations(p,runDir);
+        if ~foundations.valid
+            reasons{end+1}=['BL-9 基础前提未就绪。' foundations.error];
+        elseif foundations.gaps>0
+            reasons{end+1}='BL-9 部分推导仍有未闭合项，不能冻结或解封。';
+        elseif ~deriv.valid
+            reasons{end+1}=['BL-9 机制推导未就绪。' deriv.error];
+        end
+    elseif ~deriv.exists
         reasons{end + 1} = ['缺少 B3.5 机制推导档案（BL-7）：先 bma_blind_check ' ...
             'action:"derivation" 提交 derivation_json（边界/尺度/守恒/候选/红队）。']; %#ok<AGROW>
     elseif ~deriv.valid
@@ -261,7 +270,11 @@ if bma.blind.internal.rulesAtLeast(p,'0.21.0') && p.model.frozen && ~isempty(run
         snap=snapshots{z};
         if ~strcmpi(snap.role,'primary'),continue;end
         src=bma.util.absPath(bma.blind.internal.workspaceOf(runDir),snap.spec_path);
-        if ~isfile(src) || ~strcmpi(bma.util.sha256File(src),snap.sha256)
+        same=isfile(src) && ~isempty(snap.sha256) && strcmpi(bma.util.sha256File(src),snap.sha256);
+        if ~same && ~isfield(snap,'digest_mode') && ~bma.blind.internal.rulesAtLeast(p,'0.22.0')
+            same=~isempty(snap.sha256) && strcmpi(bma.util.sha256File(src,true),snap.sha256);
+        end
+        if ~same
             reasons{end+1}=['BL-8 冻结后主模型文件已改变或缺失，请重新核验推导并冻结 ' snap.name]; %#ok<AGROW>
         end
     end
@@ -298,6 +311,7 @@ st.equivalence = struct('modules', numel(eqEntries), 'min_modules', minEq);
 st.identifiability = struct('exists', ident.exists, 'open', ident.open, ...
     'total', ident.total, 'status', ident.status);
 st.derivation = deriv;
+if bma.blind.internal.rulesAtLeast(p,'0.22.0'),st.foundations=foundations;end
 end
 
 % ---------------------------------------------------------------------------

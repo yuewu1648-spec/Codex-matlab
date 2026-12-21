@@ -41,8 +41,8 @@ report/report.html|report.md|model_card.json
 
    **引文核验（普通流程也强制）**：写进 spec 的每条 `evidence.quote` 必须能在 `literature/<doc_id>/text.txt` 中逐字找到（用 `grep`/`Select-String` 检索同一句），并记录 `section_id` 与 `sentence_id`。找不到就改成 `assumed` 并写依据，不能改写引文；`bma_model_validate` 只检查 quote 非空，不检查真伪，写完 spec 后再用 `bma_evidence_check` 复核（步骤 6）。
 2.5 **文献图目标**：从图清单挑出与模型可观测量对应的必复现 panel（时间过程/剂量响应/空间剖面/相图），写清图号、条件、模型输出、判据（digitized 点的 RMSE/相对误差/R²，或定性方向/排序/峰值时间）。示意图/方法图可标“不复现”并说明。
-3. **知识匹配**：`bma_kb_search`（中英文均可）→ `bma_kb_get`。把 archetype 的 spec_template 当作结构起点，但参数值必须替换成文献值/assumed，并补 evidence。
-4. **机制假设**：≥2 个候选（如"直接抑制"vs"间接抑制"），写出可证伪预测；先从证据、收支与尺度推出可行的候选结构。只有在均满足硬约束并比较可区分的预测后，才以简约性择优。盲建模须先按 blind-literature-modeling 的 BL-8 登记逐式推导，经验闭合只能作探索对照。
+3. **知识匹配**：`bma_kb_search`（中英文均可）→ `bma_kb_get`。盲建时只查询基本定律、已知结论与适用条件，严禁预选结构或从模板倒推。普通模式可把 archetype 的 spec_template 当作结构起点，但参数值必须替换成文献值/assumed，并补 evidence。
+4. **机制推导**。从基本过程、收支、尺度和约束推出结构，给出可证伪的观测预测。若某项闭合确有多种依据，再比较局部假设。普通模式比较至少两个候选。盲建用登记版本的专用规则，BL-9 先提交 foundations 再逐步推导，不能套用整套候选模型。
 5. **写规格**：`<run_dir>/models/<name>/spec.json`；先读 `references/model-spec.md`（ODE/速率/证据/常见错误）与 `references/model-spec-kinds.md`（DDE/BVP/DAE/PDE），再按其中的骨架写。
 6. **校验**：`bma_model_validate` 直到 `valid=true`；`spec_path` 用上一步的路径。`valid=true` 后必须读 warnings：`BMA_SPEC_WARN_NO_EVIDENCE`、`BMA_SPEC_WARN_NO_BOUNDS`、`BMA_SPEC_WARN_UNIT_CHECK_FAILED`、`BMA_SPEC_WARN_COUPLED_UNREGISTERED`、`BMA_SPEC_WARN_NO_ASSUMPTIONS` 等要么修掉，要么在报告/局限中逐条说明；不能只看 valid。然后调 `bma_evidence_check(spec_path, run_dir)`：measured/estimated 的 quote 必须 verified；`not_found`/`too_short` 回 `text.txt` 逐字改正，或改成 `assumed` 并写依据。
 6.5 **求解器前置门（A2/A3）**：在写任何自写 Newton/Picard/时间步/参数延拓/自建 FEM 循环之前，先跑两个一次性校验：A2 用 `eps=1e-8*max(1,norm(u))`、`du=randn` 检查 `||R(u+eps*du)-R(u)-eps*J*du||/||R(u+eps*du)|| < 1e-8`（>1e-5 判失败；1e-8~1e-5 换解析 J/中心差分复测）；A3 用 `||R(u)||/scale`（`||F||` 或 `||K||*||u_ref||`）验收，钳位后重算残差，`<=1e-6` 才接受。两项写入 `artifacts/solver_preflight.json`。预检失败时不要写循环、不要扫描/拟合，先修装配/边界/符号/权重。

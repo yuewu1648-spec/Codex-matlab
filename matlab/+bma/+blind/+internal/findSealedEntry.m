@@ -30,6 +30,9 @@ for k = 1:numel(seals)
     if ~same && ~isempty(srcSha)
         h = char(getStr(s, 'primary_sha256', ''));
         same = ~isempty(h) && strcmpi(h, srcSha);
+        if ~same && ~isfield(s,'digest_mode') && ~isempty(h)
+            same=strcmpi(h,bma.util.sha256File(srcAbs,true));
+        end
     end
     if same
         blocked = true;

@@ -162,7 +162,7 @@ switch lower(char(method))
             error('bma:blind:primary_not_found', 'Primary literature file not found: %s', src);
         end
         opts = struct();
-        optNames = {'derive_first', 'abstract_path', 'references_dir', 'title', ...
+        optNames = {'derive_first', 'first_principles', 'abstract_path', 'references_dir', 'title', ...
             'min_rounds', 'min_small_rounds', 'min_large_rounds', ...
             'budget_seconds', 'max_references', 'max_bytes', ...
             'from_primary', 'force', 'doi', 'abstract_fallback', ...
@@ -488,6 +488,7 @@ switch lower(char(method))
                 error('bma:server:badCandidate', ...
                     'Candidate %d needs spec or spec_path.', k);
             end
+            bma.blind.internal.requireEquationPlan(ctx.runDirAbs,specK);
             item.model = callModule('bma.model.build', specK);
             cParams = params;
             if isfield(c, 'data_csv'), cParams.data_csv = c.data_csv; end
@@ -678,6 +679,7 @@ specPath = p;
 end
 
 function spec = resolveSpec(params, ctx)
+if ~isempty(ctx.runDirAbs),assertInsideWorkspace(ctx.workDir,ctx.runDirAbs);end
 if isfield(params, 'spec') && ~isempty(params.spec)
     spec = params.spec;
     if iscell(spec) && numel(spec) == 1
@@ -689,9 +691,7 @@ else
     error('bma:server:missingSpec', ...
         'Either "spec" (object) or "spec_path" is required.');
 end
-if isfield(spec, 'schema_version') && strcmp(spec.schema_version, 'bma.modelSpec.v1')
-    % ok
-end
+bma.blind.internal.requireEquationPlan(ctx.runDirAbs,spec);
 end
 
 function data = loadDataset(params, ctx)
@@ -979,14 +979,7 @@ end
 
 function result = buildReport(params, ctx)
 requireField(params, 'title');
-spec = [];
-if isfield(params, 'spec') && ~isempty(params.spec)
-    spec = params.spec;
-elseif isfield(params, 'spec_path') && ~isempty(params.spec_path)
-    spec = bma.util.readJson(resolveInputPath(ctx, params.spec_path));
-else
-    error('bma:server:missingSpec', 'report.build requires spec or spec_path.');
-end
+spec = resolveSpec(params,ctx);
 fr = [];
 if isfield(params, 'fit_result_path') && ~isempty(params.fit_result_path)
     fr = bma.util.readJson(resolveInputPath(ctx, params.fit_result_path));

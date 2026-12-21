@@ -21,7 +21,9 @@ s.sha256 = char(string(getField(dv, 'sha256', '')));
 s.path = char(string(getField(dv, 'path', 'blind/derivation.json')));
 s.markdown_path = char(string(getField(dv, 'markdown_path', 'blind/mechanism_derivation.md')));
 try
-    v = bma.blind.internal.validateMechanismDerivation(dv.data);
+    stage='legacy';
+    if bma.blind.internal.rulesAtLeast(p,'0.22.0'),stage='physical';end
+    v = bma.blind.internal.validateMechanismDerivation(dv.data,stage);
 catch err
     s.error = ['推导档案无法验证：' err.message];
     return
@@ -41,6 +43,9 @@ if ~isempty(runDir)
         return
     end
     actual = bma.util.sha256File(f);
+    if ~isfield(dv,'digest_mode') && ~strcmp(stage,'physical') && ~strcmpi(s.sha256,actual)
+        actual=bma.util.sha256File(f,true);
+    end
     if isempty(s.sha256) || isempty(actual) || ~strcmpi(s.sha256, actual)
         s.error = 'blind/derivation.json 的 SHA-256 与已登记快照不一致；请重新提交 action:"derivation"。';
         return
@@ -51,6 +56,10 @@ if bma.blind.internal.rulesAtLeast(p,'0.21.0') && ~isempty(runDir)
         saved = bma.util.readJson(f);
         if ~isequaln(saved,jsondecode(jsonencode(dv.data))), error('BL-8 推导记录与已归档 JSON 不一致'); end
         s.stats.equations = bma.blind.internal.auditEquations(p,runDir,saved);
+        if strcmp(stage,'physical')
+            s.stats.steps=numel(saved.steps);
+            s.stats.predictions=numel(saved.predictions);
+        end
     catch err
         s.error=err.message;
         return

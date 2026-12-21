@@ -5,21 +5,21 @@ description: BLIND-LIT 盲文献建模协议：只用主文献摘要 + 全部参
 
 在 Codex 中使用 bma 服务。所有 MCP 调用都传相同的 project 名，工作目录是项目根目录下的 projects/<project>。参数示例省略了 project。实际建模前调用 matlab_status 检查许可，离线状态不能替代此检查。
 
-# BLIND-LIT：盲文献建模协议（当前 rules_version ≥0.20.0）
+# BLIND-LIT 盲文献建模协议（Codex 默认 0.22.0）
 
 ## 0. 四个不可协商的约束
 
 1. **主文献只许看摘要。** 建模期间不得用 `read`/`pwsh`/`grep`/`bma_literature_ingest`/`bma_literature_equations` 打开主文献文件；图、表、正文、参考文献表以外的内容都不行。唯一可读的是 `bma_blind_start` 写出的 `blind/primary_abstract.md`。`bma_literature_ingest` 与 1.7.2 起的公式裁图工具会按路径和 SHA-256 拒绝主文献（同一工作区新建 run 也会被拒）；绕过封印的工具行为属于违反协议，不是“聪明”。
 2. **每一篇参考文献都要看。** 不得抽样、不得只看标题、不得把主文献的参考文献表当作“读过全文”。每篇都要用 `bma_blind_note` 留下可核验笔记：至少一条逐字 `quote`（工具会到原文中比对，转述/编造会被拒绝），并说明它与主问题的关系。只有题录、扫描件无文本时，只能记 `citation_only` + `limited`，并在自检中作为证据缺口登记。
 3. **停止必须满足判据，不能“感觉差不多了”。** 0.18 嵌套自检至少 **5 轮干净小自检**（修 error）和 **4 轮干净大自检**（修 impossible，可推倒重建）；失败的提交不算轮次。所有问题只能是 `fixed` / `impossible` / `over_budget`；`impossible` 必须先尝试模型修改（`rebuild_attempts≥1`）并说明为什么在一般情况下不可能解决，`over_budget` 要满足已花费 ≥ 2× 申报预算。最后模型必须冻结（且每个 spec 通过 `bma_model_validate`）。
-4. **先推导，后写 spec。** 新协议（`rules_version≥0.20.0`）在读完当前参考文献后、写第一份模型前，必须用 `bma_blind_check action:"derivation"` 提交通用机制推导档案（BL-7）：边界与观测目标 → 守恒/约束 → 尺度 → 变量与闭合 → ≥2 候选 → 红队。未提交时首轮 `round`/`freeze`/`stop` 会被阻塞；每个大自检还必须含 `mechanism_audit`。字段与通用做法见 `references/bl-mechanism-reasoning.md`。这是领域无关的推理门，不预设某篇文献的组分或方程。
+4. **从基本定律开始**。新建使用 BL-9，阅读 `references/bl-foundations.md`。完成目标和全部笔记后先登记未闭合收支、原始定律和已知结论的条件，随后逐步推导、回代、预登记预测，再写规格。禁止从知识库选择一套完整模型。只在具体步骤有分歧时检验局部假设。证据不足应保留未知函数。
 
 ## 1. 与普通工作流的区别
 
 普通流程 G1 是“通读主文献关键章节”。BLIND-LIT 中 G1/G2.5/G7（文献图复现）**不适用**：主文献的图与结果不可见，因此：
 
 - 建模目标来自**摘要里的问题/目标**，不是主文献的结果或图；
-- 机制、参数、条件只能来自**参考文献**；
+- 个案的机制与参数证据来自允许的参考文献。可使用基本定律和已知结论，必须说明适用范围及其与本题的对应关系。
 - 不能承诺复现主文献图；能承诺的是“对摘要问题的可证伪预测 + 参考文献支持的结构/参数”；
 - 解封后才可以（可选）读全文、看原图、对照原文献模型。
 
@@ -33,13 +33,14 @@ description: BLIND-LIT 盲文献建模协议：只用主文献摘要 + 全部参
 ├─ refs/<id>/text.txt      # 参考文献抽取文本缓存（供 quote 核验/阅读）
 ├─ notes/<id>.json         # 每篇参考文献的笔记与核验结果
 ├─ blind_summary.md        # stop 后生成的报告小节
-├─ derivation.json          # BL-7 机制推导档案（选中候选、尺度、守恒、红队）；Markdown 同目录
+├─ foundations/revN.json   # BL-9 前提、原始收支、证据快照及缺口
+├─ derivation.json          # 逐步推导和预测，结构由登记版本决定
 ├─ mechanism_derivation.md  # 人读版推导档案；blind/derivations/ 保存历次修订
 ├─ model_comparison.md     # 可选：解封后的模型对照
 └─ model_comparison.json
 ```
 
-## 2.5 强制清单（BL-1…BL-6，freeze/stop 会卡）
+## 2.5 质量检查
 
 完整字段、JSON 示例与 freeze 顺序见本 skill 目录的 `references/bl-gates.md`；在做 BL-1…BL-6 之前先读它。要点：
 
@@ -49,9 +50,9 @@ description: BLIND-LIT 盲文献建模协议：只用主文献摘要 + 全部参
 - **BL-4 可辨识性动作**：`identifiability_actions.json` 的 open 必须关闭（folded / reported_combination / accepted_limitation / not_applicable）。
 - **BL-5 抽取鲁棒化**：摘要与 PDF 自动回退；仍失败用 `abstract_path` 或标 `limited`，不伪造。
 - **BL-6 impossible 模板**：`reason≥80` + `why_general≥60` + `data_needed≥20` + `evidence≥20`；缺 `data_needed` 在 round 阶段即 `BMA_ISSUE_INVALID`。
-- **BL-7 机制推导档**：`derivation_json` 满足 `bma.mechanismDerivation.v1`（≥2 观测目标、≥2 尺度、≥1 守恒/平衡/约束、≥2 真正不同的候选机制、≥3 红队条目）；首轮 round/freeze/stop 前必须有效；每次大自检有 `mechanism_audit`。详见 `references/bl-mechanism-reasoning.md`。
+- 0.22.0 启用 BL-9 的两次提交。旧版 0.20.0/0.21.0 仍用 `references/bl-mechanism-reasoning.md` 的 BL-7 档案及至少两个候选，0.21.0 还需 `references/bl-equations.md` 的 BL-8 逐式核验。
 
-**freeze 门顺序**：BL-7 推导档案（有效且 hash 一致）→ BL-1 → BL-2 → BL-3 → BL-4 → 每个 spec `bma_model_validate`（含 `metadata.coupled_species`）→ 记录冻结版本（含推导修订号/hash）；任何一项失败都会列出原因。
+**freeze 门顺序**：当前协议推导档案（有效且 hash 一致）→ BL-1 → BL-2 → BL-3 → BL-4 → 每个 spec `bma_model_validate`（含 `metadata.coupled_species`）→ 记录冻结版本（含推导修订号/hash）；任何一项失败都会列出原因。
 
 ## 3. 操作序列
 
@@ -67,6 +68,7 @@ description: BLIND-LIT 盲文献建模协议：只用主文献摘要 + 全部参
 ```json
 bma_blind_start({
   "derive_first": true,
+  "first_principles": true,
   "primary_path": "<主文献绝对路径或相对 work_dir>",
   "references_dir": "<参考文献目录，递归扫描 PDF/DOCX/TXT/MD/HTML>",
   "min_small_rounds": 5,
@@ -78,7 +80,7 @@ bma_blind_start({
 - 摘要提取失败、或章节识别不可靠时：把**只含摘要**的 UTF-8 文本写成文件，用 `abstract_path` 传入。绝不“从正文里截一段当摘要”。
 - 从主文献 References 列表起清单可用 `from_primary=true`：工具只返回题录字符串，不暴露正文；题录仍需逐篇找全文并读。
 - 返回的 `run_dir` 固定不变；后续所有工具都传它。**不要中途换 run**（换 run 会丢掉协议；且同一工作区的封印登记仍会阻止读主文献）。
-- 其它 start 选项：`max_references`（默认 300）、`abstract_fallback`（默认 true）、`network_timeout`（默认 25 s）、`min_equivalence_modules`（默认 1）、`doi`（覆盖 DOI 识别）；`force=true` 会覆盖已有协议，正常建模不要用。
+- 其它 start 选项：`max_references`（默认 300）、`abstract_fallback`（默认 true）、`network_timeout`（默认 25 s）、`min_equivalence_modules`（BL-9 默认 0，有实际等价关系时再登记）、`doi`（覆盖 DOI 识别）；`force=true` 会覆盖已有协议，正常建模不要用。
 - 中途发现新参考文献：用 `bma_blind_check action:"references"` + `references_dir`/`references_json`/`from_primary` 追加，不要新建 run、不要手工改 `protocol.json`。
 - 启动后 `matlab_status` 无需重复调用，除非后端异常。
 
@@ -127,7 +129,7 @@ bma_blind_check({
     "question_link": "≥30 字：这篇文献与主文献摘要问题的关系",
     "modeling_use": "mechanism|parameter|constraint|comparison|background|none"
   },
-  "modeling_use": "具体写它进了哪个候选机制/参数/约束",
+  "modeling_use": "具体写它进了哪条基本关系、前提、参数或约束",
   "limitations": "只能看摘要/数据条件不同等"
 }
 ```
@@ -139,11 +141,11 @@ bma_blind_check({
 
 ### B3.5 先推导再建模
 
-加载 `references/bl-mechanism-reasoning.md`。新盲建使用 derive_first=true，核对 rules_version 至少为 0.21.0，并加载 `references/bl-equations.md`。历史运行按登记版本执行。提交 action="derivation" 时，BL-8 在 BL-7 基础上增加 equation_derivations。先推原始关系和可比候选，再代入、回代和检验，核验通过才写规格。只靠经验的闭合只能作探索对照。无法闭合时报告已知约束和缺失证据。结构改变须重新提交并冻结。不得为通过检查而重贴标签、降级或改写检验预期。
+新运行先核对 `rules_version=0.22.0`。按 `references/bl-foundations.md` 先登记 `foundations_json`，返回有效快照后再提交 `derivation_json`。逐项说明每个基元过程的驱动、方向和计量关系，给出原始公式、成立条件、代入和消元依据。定律只约束形式时，不得把未知的机制、参数或闭合提升为已知。缺口尚在时交付部分推导并保留封印。旧运行按已登记版本续做。
 
 ### B4 建模
 
-- 从 B3.5 档案落实现有候选/选中候选：多个候选必须有实质机制差异；每个都有可证伪预测与主要风险（若证据只支持一个，也要保留并排除一个更简单/替代解释）。
+- BL-9 将 `derivation_result.expanded` 中实际推得的关系写入模型，按适用条件核对量纲、方向、极限和预期。修订从最早不成立的前提出发，注明修订原因并重新核验。不得为通过检验调整预期。
 - 按 `bio-modeling-workflow` 写 `bma.modelSpec.v1`：变量/参数/输出有单位；参数带 `evidence`（quote 必须来自参考文献，**不得伪造主文献正文引用**）或显式 `assumed`；速率定律只用白名单。
 - spec 写完后可用 `bma_evidence_check(spec_path, run_dir)` 复核 measured/estimated quote；它也会搜索 `blind/refs/<id>/text.txt`。
 - 摘要没给的机制/参数，明确标注“文献未给/assumed/fitted”；模型是对摘要问题的**盲预测**，不是对主文献结果的拟合。
@@ -156,7 +158,7 @@ bma_blind_check({
 - 先用 `scope:"small"` 修 error；含 fail 或 open error 的提交只是 attempt，不占轮次，修完再交干净轮次。
 - 每个大自检内先完成至少 5 轮干净小自检，再用 `scope:"large"` 修 impossible/模型级问题；可 `fix_kind:"rebuild"` 推倒重建；大自检至少 4 轮。
 - `impossible`/`over_budget` 只能在大自检关闭，需 `level:"impossible"`、`rebuild_attempts≥1`、issue 发现后实际 hash 变化的新 `model_specs`，且 BL-6 论证齐全；不得因预算放弃解决。
-- 新协议（≥0.20.0）每个 `scope:"large"` 的 `checks` 必须有 `name:"mechanism_audit"`：对照本轮数值/文献证据复核边界、尺度、守恒、闭合和相反机制，写清结构是维持、修订还是被推翻；缺少时 `BMA_MECHANISM_AUDIT_MISSING`。若 rebuild 改变结构，先更新 BL-7 档案（新 revision），再重新验证与 freeze。
+- 每轮大自检提交 `mechanism_audit`。BL-9 要附当前主模型 `model_specs` 和可核验的新证据，给出 `step`，不可 `skipped`。前提或结构改变须重新提交，旧版轮次归档后重新检验、冻结。
 ### B6 冻结 + 停止
 
 ```json
@@ -173,7 +175,7 @@ bma_blind_check({"run_dir": "<run_dir>", "action": "freeze",
 
 **什么算 impossible（一般性）**：数据在原理上不可辨识（组合量也定不下来）、文献互相矛盾且无法用现有证据裁决、模型类缺少描述该现象的必要物理（如需要三维场但只能 1D）、参考文献全文确实不可得且无替代证据。**不算**：没时间、没预算、懒得再跑、工具超时（这些要么记为 over_budget 并给 2× 预算，要么继续）。
 
-### B7 可选解封与对照（用户要求或 stop 后）
+### B7 可选解封与对照（停止判定通过且用户已授权）
 
 ```json
 bma_blind_reveal({"run_dir": "<run_dir>", "action": "reveal",
@@ -210,7 +212,7 @@ bma_blind_reveal({"run_dir": "<run_dir>", "action": "reveal",
 - `bma_report_build` 的 `extra_sections_json` 必须包含：
   1. `blind/blind_summary.md`（协议、覆盖、轮次、问题台账、停止判定）；
   2. 若已解封：`blind/model_comparison.md`。
-  3. `blind/mechanism_derivation.md`（B3.5 推导档案；也可由 `blind_summary.md` 的 BL-7 小节概括）。
+  3. `blind/mechanism_derivation.md`。BL-9 另附所绑定的前提文件路径，分别说明已知、推出、假设及未决部分。
 - 报告的“局限”必须写：只用了摘要 + 参考文献；主文献全文未参与建模；哪些参考文献 limited；哪些 impossible/over_budget；模型对摘要问题的预测能力边界。
 - 最终答复用中文：**结论 → 盲建模协议摘要（覆盖/轮次/停止判定）→ 模型与证据 → 自检发现与修补 → （可选）解封对照 → 局限与下一步**。
 - 用户没要求解封时，不要擅自解封；如果用户要求“看看原文模型”，先确认是否已 stop/冻结，再 reveal。

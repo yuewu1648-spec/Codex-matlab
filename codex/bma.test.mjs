@@ -7,11 +7,21 @@ import {openProject, prepare} from './bma.mjs'
 import {TOOL_SPECS} from '../bridge/lib/tools.js'
 import {MatlabBridge, BmaRpcError} from '../bridge/lib/bridge-client.js'
 
-test('new blind projects ask for BL-8 while a legacy replay stays possible', () => {
+test('new blind projects start from physical laws, BL-7 and BL-8 can be replayed', () => {
   const a={primary_path:'abstract.txt'}
   assert.equal(prepare('bma_blind_start',a).params.derive_first,true)
+  assert.equal(prepare('bma_blind_start',a).params.first_principles,true)
+  assert.equal(prepare('bma_blind_start',{...a,derive_first:true}).params.first_principles,true)
+  assert.equal(prepare('bma_blind_start',{...a,first_principles:false}).params.derive_first,true)
+  assert.equal(prepare('bma_blind_start',{...a,first_principles:false}).params.first_principles,false)
+  assert.equal(prepare('bma_blind_start',{...a,derive_first:false}).params.first_principles,false)
+  assert.throws(()=>prepare('bma_blind_start',{...a,derive_first:false,first_principles:true}))
   assert.equal(prepare('bma_blind_start',{...a,derive_first:false}).params.derive_first,false)
   assert.equal(a.derive_first,undefined)
+  assert.equal(a.first_principles,undefined)
+  const f = {schema:'bma.foundations.v1',symbols:[],principles:[]}
+  const {params} = prepare('bma_blind_check',{run_dir:'r',action:'foundations',foundations_json:JSON.stringify(f)})
+  assert.deepEqual(params.foundations,f)
 })
 test('all upstream tools map to existing RPC methods and match the original routing', () => {
   const read = p => fs.readFileSync(new URL('../'+p, import.meta.url),'utf8')

@@ -11,14 +11,16 @@ bma_blind_check(action="coupled_species", coupled_species_json=[...])
 for each R in status.references:
     bma_literature_ingest(ref.path) / read(blind/refs/R/text.txt)
     bma_blind_note(R.id, note_json={claims:[{quote,...}], relevance:{...}})
-# B3.5（rules_version>=0.20.0 强制）：先推导，后写 spec
-bma_blind_check(action="derivation", derivation_json={schema:"bma.mechanismDerivation.v1", boundary, targets, scales, balances, candidates, selection, red_team})
+# B3.5 新建 BL-9。下列 JSON 对象传给工具时按实际接口序列化。
+s = bma_blind_check(action="foundations", foundations_json={schema:"bma.foundations.v1", boundary, targets, scales, balances, symbols, principles, gaps})
+if not s.foundations.valid or s.foundations.gaps: 报告尚缺的依据并保持封印，不能写规格
+bma_blind_check(action="derivation", derivation_json={schema:"bma.physicalDerivation.v1", foundation_sha256:s.foundations.sha256, model_class, steps, equation_derivations, predictions, red_team})
 write spec.json（algebraic 池物种带 metadata.coupled_species）
 bma_model_validate(spec_path) -> valid
 bma_model_analyze/simulate/fit/...  # 按需
 bma_model_identifiability(spec_path, data_csv?, run_dir)  # 生成 identifiability_actions.json
 bma_blind_check(action="identifiability", actions_json=[{id,status,resolution}])
-bma_blind_check(action="equivalence", equivalence_json=[...])
+if 有实际等价类或协议明确要求: bma_blind_check(action="equivalence", equivalence_json=[...])
 for j in 1..4:                      # 每个大自检内嵌至少 5 轮小自检
     for i in 1..5:                  # 小自检修 error；失败/有 open error 的提交不计轮次
         bma_blind_check(action="round", round_json={scope:"small", summary, checks, issues, model_specs})
@@ -34,4 +36,4 @@ bma_report_build(..., extra_sections_json=["blind/blind_summary.md","blind/mecha
 ```
 
 中途补参考文献时，在 `bma_blind_start` 之后用 `bma_blind_check(action:"references", references_dir=.../references_json=.../from_primary=true)`，不要新建 run。
-发现新证据、模型失败或需要更换结构时：先重交 `action:"derivation"` 更新档案（旧版自动归档），再继续模型/自检；修订会使旧 freeze 失效。所有结构审查与红队内容见 `references/bl-mechanism-reasoning.md`。
+新证据或原始关系变化时先重新提交前提，改变推导须重新提交推导，填写 revision_reason。BL-9 见 `references/bl-foundations.md`。旧任务使用登记版本的档案。

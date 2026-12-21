@@ -51,7 +51,7 @@ Agent 安装在 `E:\GPT`。第一次使用时，双击 `E:\GPT\BMA-Workspace.cmd
 
 Codex 根据 [项目指令](AGENTS.md) 和五份工作规范进行文献解读、机制推导、建模决策和报告编排。`codex/mcp.mjs` 通过标准输入输出向 Codex 提供 26 个工具。Node 将调用路由到 MATLAB R2024a 的 control 或 worker，使用本地文件交换 JSON。pybma 负责批处理和可恢复运行。
 
-独立工作区中，所有调用固定使用 `project="当前工作区"`，无须每次报项目名。安装目录仍可按项目名续做旧研究。如旧项目名为“酶动力学”，输入资料放在 `E:\GPT\projects\酶动力学`，运行记录和报告保存在其 `.bma\runs\<run_id>` 下。盲建模请明确说明“主文献仅允许看摘要”，Codex 应先封印主文献。2.2.0 版在新建盲建任务时默认使用 BLIND-LIT 0.21.0，增加 [BL-8 逐式推导](bridge/skills/blind-literature-modeling/references/bl-equations.md)。旧运行沿用已登记的协议版本。
+独立工作区中，所有调用固定使用 `project="当前工作区"`，无须每次报项目名。安装目录仍可按项目名续做旧研究。如旧项目名为“酶动力学”，输入资料放在 `E:\GPT\projects\酶动力学`，运行记录和报告保存在其 `.bma\runs\<run_id>` 下。盲建模请明确说明“主文献仅允许看摘要”，Codex 应先封印主文献。2.4.0 的 Codex 新任务默认采用 [BL-9 从基础定律推导](bridge/skills/blind-literature-modeling/references/bl-foundations.md)。先登记基础关系，再逐步推导和核验。证据不足时保留未闭合项。旧运行沿用登记版本。
 
 [使用与排障](docs/USAGE.md) · [工具参数](docs/TOOL_REFERENCE.md) · [建模方法](docs/MODELING_METHODOLOGY.md) · [盲建模协议](docs/BLIND_PROTOCOL.md) · [版本记录](CHANGELOG.md)
 
