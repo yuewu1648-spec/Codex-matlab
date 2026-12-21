@@ -1,6 +1,6 @@
 {
   "name": "@local/codex-bio-matlab",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "description": "BioModel-MATLAB tools for Codex and local MATLAB file RPC",
   "type": "module",

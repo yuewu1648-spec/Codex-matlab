@@ -4,6 +4,11 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer 2.0](https://semver.org/lang/zh-CN/)。
 更新纪律见 `docs/VERSIONING.md`。
 
+## [2.3.0] - 2026-12-21
+
+### Changed
+- 新增文献原图叠加报告。已授权并完成标定的图可用 report_overlays.json 启用曲线、读点分层开关与独立绘图，Codex CLI 和 MCP 返回叠加页、整合版及核验记录。保留基础报告，未解封时不读取叠加内容。新增离线回归与 MATLAB 实算联测，保留 2.2.1 的换行兼容性、既有工具参数、模型规格和盲建规则。
+
 ## [2.2.1] - 2026-12-21
 
 ### Changed

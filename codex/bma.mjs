@@ -1,5 +1,6 @@
 // Shared implementation for Codex MCP and direct CLI calls.
 import fs from 'node:fs'
+import {postprocessOverlays} from './overlay-hook.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isHeavyMethod } from '../bridge/lib/index.js'
@@ -111,7 +112,8 @@ export function openProject(project,workspace=null) {
       const summary = failure?.code === 'BMA_LICENSE_ERROR'
         ? 'MATLAB 许可检查失败，已停止重试。请先确认当前执行环境能取得许可。\n' + failure.message
         : lookup(name).summarize(result, {workDir,args,agentInfo:info})
-      return {name, summary, result}
+      const extra = name === 'bma_report_build' ? await postprocessOverlays(root,workDir,result) : ''
+      return {name, summary:summary + extra, result}
     },
     async close() {
       // Services already running when we connected belong to another session.

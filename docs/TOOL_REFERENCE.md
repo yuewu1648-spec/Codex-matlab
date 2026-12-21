@@ -90,6 +90,7 @@ Codex 通过 bma MCP 服务调用 26 个工具。每次请求都要传相同的 
 - **超时策略**：`BMA_TIMEOUT` 会重启 MATLAB 服务且**不自动重试**；返回的 `details` 含 `restarted/retried/timeout_ms`。重复等待同类调用不再是默认行为。
 - **`bma_cancel`**：先写 `cancel.flag`，默认 `grace_seconds=3`；仍在跑则杀进程并重启，返回 `cancelled/restarted/method/health`。
 - **`bma_model_analyze` 降级**：状态数 > `symbolic_max_states`（默认 6）或静态非线性 score > `symbolic_max_score`（默认 12）时跳过 `solve/vpasolve`，返回 `symbolic_skipped=true`、`symbolic.reason`、`analysis_mode="numeric_fallback"`；数值多起点受 `numeric_budget_seconds`（默认 120 s）限制。
+- Codex 2.3.0 起，`bma_report_build` 成功后会检查同一运行的 `report_overlays.json`。准备方法见[原图叠加规范](../bridge/skills/bio-model-report/overlay-guide.md)。CLI 的结果和 MCP 的结构化响应以 `figure_overlays` 返回处理状态，成功时包含叠加页、整合版和核验卡的路径，基础报告保持不变。无清单时省略此字段。盲建未解封时跳过清单内容和图像。失败或缺少安装目录的 Python 时查看本次提示，勿交付遗留文件。
 - **`bma_report_build`**：`extra_sections_json` 接受 `.json`/`.md` 文件路径；Markdown `![alt](path)` 渲染为 `<img>` 并内嵌 base64；run_dir 外本地图片复制进 `report/figures`；缺失/远程/不支持图片进入 `warnings`。报告新增“4B. 质量门与豁免（显式记录）”章节。
 - **`bma_artifact_import`**：把外部 `.mat/.png/.csv` 等复制到 `<run_dir>/artifacts/`，写 `artifacts.json`（name/kind/rel_path/bytes/sha256）；报告自动扫描 `artifacts/` 图片。
 - **`bma_gate_waive`**：写 `<run_dir>/gates.json`，报告与 model card 显示 `gate/reason/substitute/evidence/recorded_at`。

@@ -16,7 +16,9 @@ Set-Location E:\GPT
 
 检查成功会列出 26 个工具，并返回离线状态。需要 Python 批处理和 PDF 渲染时，可在安装目录执行 `py -3.12 -m venv .venv` 和 `.\.venv\Scripts\python.exe -m pip install PyMuPDF`。详见[运行与排障](docs/USAGE.md)。涉及期刊原文的三项 MATLAB 回归测试需[另外准备测试 PDF](tests/fixtures/README.md#optional-journal-pdfs)。
 
-从 2.2.0 升级时，在 Git 安装目录执行 `git pull --ff-only`，然后在 Codex 新建会话。2.2.1 修复了 Windows 换行引起的重复安装报错和工作区识别失败。无需转换原有文件或重新建立研究目录。
+2.3.0 增加[原图叠加报告](bridge/skills/bio-model-report/overlay-guide.md)。原图获准使用、坐标已标定且数据可比时，Agent 在运行目录准备 `report_overlays.json`。Codex 的 `bma_report_build` 自动生成可切换图层的 `report/overlays.html` 和整合版 `report/report_with_overlays.html`，保留基础报告。此功能使用安装目录的 `.venv\Scripts\python.exe`，只需 Python 3.10 及以上版本的标准库。没有清单时沿用原流程。盲建主文献在解封登记完成后才能参与对照。
+
+从 2.2.x 升级时，在 Git 安装目录执行 `git pull --ff-only`，然后在 Codex 新建会话。2.2.1 修复了 Windows 换行引起的重复安装报错和工作区识别失败。无需转换原有文件或重新建立研究目录。
 
 ## 在独立文件夹建模
 

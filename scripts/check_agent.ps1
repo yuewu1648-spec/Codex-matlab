@@ -57,8 +57,15 @@ if (-not (Test-Path $manifest)) {
 # The Codex app-server check opens an ephemeral local session without a model turn.
 Push-Location -LiteralPath $root
 try {
-    & node --test --test-isolation=none codex/bma.test.mjs codex/mcp.test.mjs codex/workspace.test.mjs
+    & node --test --test-isolation=none codex/bma.test.mjs codex/mcp.test.mjs codex/workspace.test.mjs codex/overlay-hook.test.mjs
     Add-Result 'MCP lifecycle and adapter' ($LASTEXITCODE -eq 0) 'node --test'
+    $python = Join-Path $root '.venv\Scripts\python.exe'
+    if (Test-Path -LiteralPath $python -PathType Leaf) {
+        & $python -I -B -X utf8 bridge/skills/bio-model-report/test_overlay_report.py
+        Add-Result 'Original figure overlays' ($LASTEXITCODE -eq 0) 'offline renderer and sealed runs'
+    } else {
+        Write-Output '[SKIP] Optional figure overlays require .venv\Scripts\python.exe'
+    }
     & node bridge/test/tool-params.test.mjs
     Add-Result 'RPC parameter conversion' ($LASTEXITCODE -eq 0) 'bridge/test/tool-params.test.mjs'
     & node codex/launch.mjs --check

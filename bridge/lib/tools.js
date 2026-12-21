@@ -1136,7 +1136,7 @@ export const TOOL_SPECS = [
   {
     name: 'bma_report_build',
     description:
-      'Build the final reproducible modeling report with MATLAB: a self-contained HTML report (embedded CSS and images), a Markdown copy, and a machine-readable model card. The report includes the model equations, parameter table with units/CI/evidence type and citations, assumptions, methods, parameter estimation and identifiability findings, validation metrics, residual figures, simulation figures, references, limitations, and the reproduction commands.\n\nCall it at the end of a run with spec_path (required) and optionally fit_result_path / analysis_path. This is the main deliverable presented to the user.',
+      'Build the final reproducible modeling report with MATLAB: a self-contained HTML report (embedded CSS and images), a Markdown copy, and a machine-readable model card. The report includes the model equations, parameter table with units/CI/evidence type and citations, assumptions, methods, parameter estimation and identifiability findings, validation metrics, residual figures, simulation figures, references, limitations, and the reproduction commands.\n\nCall it at the end of a run with spec_path (required) and optionally fit_result_path / analysis_path. This is the main deliverable presented to the user. In Codex, prepare report_overlays.json in the same run for authorized, calibrated figure comparisons. The adapter adds switchable overlays after a successful build. Check the returned paths and warnings.',
     timeoutMs: 1_200_000,
     method: 'report.build',
     parameters: {
